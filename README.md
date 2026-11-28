@@ -157,7 +157,7 @@ change.
 | ------------------------- | ------ | -------------------------------- |
 | `BadRequestException`     | 400    | `BadRequest`                     |
 | `AuthenticationException` | 401    | `Unauthorized`                   |
-| `PlanException`           | 403    | `PlanExpired` or `PlanLimit`     |
+| `PlanException`           | 403    | `PlanExpired`                    |
 | `NotFoundException`       | 404    | `NotFound`                       |
 | `RateLimitException`      | 429    | `RateLimited` or `QuotaExceeded` |
 | `ServerException`         | 5xx    | `Internal`                       |
@@ -176,8 +176,8 @@ try {
 } catch (NotFoundException) {
     // No medicine has that ID.
 } catch (PlanException $e) {
-    if ($e->errorCode === ErrorCode::PlanLimit) {
-        // The medicine is beyond the medicines your plan reads.
+    if ($e->errorCode === ErrorCode::PlanExpired) {
+        // The account has no active plan.
     }
 }
 ```
@@ -198,14 +198,16 @@ requests your account may make in a month. See [Rate limits](https://oushodh.dev
 
 Every route is a `GET`, so a retry is always safe.
 
-## Plan limits
+## Plans
 
-Developer reads the first 5,000 medicines and Team the first 20,000, in the order of their permanent number. Agency
-and Custom read all of them.
+Every plan reads every medicine: lists, search, lookups by ID, images and `updated_since` sync. Plans differ in
+requests a month, requests a minute per key, the number of API keys, and how many production apps the licence allows
+(Developer 1, Team up to 5, Agency unlimited, Custom as agreed in writing). The production-app limit is a licence
+term: the API does not enforce it.
 
-Lists and search leave out the medicines beyond your plan's number. A lookup by ID of such a medicine answers
-`403 plan_limit`: the client throws a `PlanException` with `ErrorCode::PlanLimit`. An account with no active plan gets
-`403 plan_expired` (`ErrorCode::PlanExpired`) on every call.
+An account with no active plan gets `403 plan_expired` (`ErrorCode::PlanExpired`) on every call. The API no longer
+sends `403 plan_limit`. `ErrorCode::PlanLimit` is deprecated and stays for one release so code that names it still
+runs.
 
 ## Configuration
 
