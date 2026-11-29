@@ -57,7 +57,7 @@ echo $medicine->productName, ': ', $medicine->prices->unit?->amount, " BDT a uni
 | `search($q, limit:)`                                | `GET /v1/medicines/search`      | `SearchResult`            |
 | `getMedicine($ref)`                                 | `GET /v1/medicines/{ref}`       | `MedicineDetail`          |
 | `imageUrl($file)`                                   | none                            | the picture's address     |
-| `getImage($file)`                                   | `GET /v1/images/{file}`         | the JPEG bytes            |
+| `getImage($file)`                                   | `GET /v1/images/{file}`         | the picture's bytes       |
 
 `meta()` names your account and counts the medicines your plan reads. Call it to check that a key works.
 
