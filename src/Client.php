@@ -19,7 +19,7 @@ use Oushodh\Model\SearchResult;
  */
 class Client
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
     public const DEFAULT_BASE_URL = 'https://api.oushodh.dev';
 
     private string $baseUrl;
@@ -142,7 +142,7 @@ class Client
     }
 
     /**
-     * The address of a picture, such as `<sha256>.jpg`. It needs no key.
+     * The address of a picture, such as `<sha256>.jpg`, `.png` or `.webp`. It needs no key.
      */
     public function imageUrl(string $file): string
     {
@@ -150,7 +150,7 @@ class Client
     }
 
     /**
-     * The bytes of a picture (a JPEG). The request sends no key.
+     * The bytes of a picture (JPEG, PNG or WebP). The request sends no key.
      */
     public function getImage(string $file): string
     {

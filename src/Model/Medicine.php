@@ -37,7 +37,6 @@ readonly class Medicine
     public ?string $strength;
     public ?string $genericName;
     public ?string $manufacturer;
-    public ?string $sourceUrl;
     public string $lastUpdated;
     public bool $dgdaListed;
     public ?MedicineType $medicineType;
@@ -72,7 +71,6 @@ readonly class Medicine
         $this->strength = Data::nullableString($data, 'strength');
         $this->genericName = Data::nullableString($data, 'generic_name');
         $this->manufacturer = Data::nullableString($data, 'manufacturer');
-        $this->sourceUrl = Data::nullableString($data, 'source_url');
         $this->lastUpdated = Data::string($data, 'last_updated');
         $this->dgdaListed = Data::bool($data, 'dgda_listed');
         // tryFrom: a register added later reads as null here and stays in `raw`.
