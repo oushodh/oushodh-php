@@ -23,8 +23,10 @@ composer require oushodh/oushodh-php
 
 ## Quickstart
 
-Make a key on the Keys page of the member portal. A key starts with `oush_` and is shown once. Keep it on your
-server: never put it in a web page or an app.
+Sign up at [app.oushodh.dev/sign-up](https://app.oushodh.dev/sign-up) with your email or Google. A new account starts
+free: one key on a test app, 1,000 requests a month and 10 a minute. On the API keys page, add a test app, then make a
+key for it. A key starts with `oush_` and is shown once. Keep it on your server: never put it in a web page or an app.
+A production app needs a plan; plans start at $5 a month ([pricing](https://oushodh.dev/pricing)).
 
 ```sh
 export OUSHODH_API_KEY=oush_...
@@ -187,6 +189,9 @@ try {
 Your plan sets how many requests each key may make in a minute (60 a minute on Developer). It also sets how many
 requests your account may make in a month. See [Rate limits](https://oushodh.dev/docs/rate-limits).
 
+An account with no plan is on the free tier: test apps only, one key, 10 requests a minute and 1,000 a month for the
+whole account. On a plan, a test app's keys run at 10 a minute and share 5,000 requests a month.
+
 - Over the minute's limit, the API answers `429 rate_limited`. The `Retry-After` header says how many seconds to wait.
   The client waits that long and tries again, up to `maxRetries` times. After that it throws a `RateLimitException`
   with the seconds in `retryAfter`.
@@ -205,9 +210,9 @@ requests a month, requests a minute per key, the number of API keys, and how man
 (Developer 1, Team up to 5, Agency unlimited, Custom as agreed in writing). The production-app limit is a licence
 term: the API does not enforce it.
 
-An account with no active plan gets `403 plan_expired` (`ErrorCode::PlanExpired`) on every call. The API no longer
-sends `403 plan_limit`. `ErrorCode::PlanLimit` is deprecated and stays for one release so code that names it still
-runs.
+A `403 plan_expired` (`ErrorCode::PlanExpired`) means the account's plan has ended, or a production app's key has no
+plan: the free tier runs test apps only. The API no longer sends `403 plan_limit`. `ErrorCode::PlanLimit` is deprecated
+and stays for one release so code that names it still runs.
 
 ## Configuration
 
