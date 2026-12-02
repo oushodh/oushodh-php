@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2 Dec, 2026)
+
+- Breaking: `Medicine::$manufacturer` is now the `Manufacturer` object, or `null` when a medicine has none (API 1.2.0).
+  Read `$medicine->manufacturer?->name`. `Medicine::$manufacturerId` is gone: read `$medicine->manufacturer?->id`.
+
 ## 0.3.0 (2 Dec, 2026)
 
 - Added `lookupMedicines($refs)`: up to 100 medicines by ID in one `POST /v1/medicines/lookup`, with a `LookupResult` of

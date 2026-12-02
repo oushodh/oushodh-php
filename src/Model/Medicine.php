@@ -36,8 +36,7 @@ readonly class Medicine
     public ?string $dosageForm;
     public ?string $strength;
     public ?string $genericName;
-    public ?string $manufacturer;
-    public ?int $manufacturerId;
+    public ?Manufacturer $manufacturer;
     public string $lastUpdated;
     public bool $dgdaListed;
     public ?MedicineType $medicineType;
@@ -51,6 +50,7 @@ readonly class Medicine
     public function __construct(array $data)
     {
         $type = Data::nullableString($data, 'medicine_type');
+        $manufacturer = Data::nullableObject($data, 'manufacturer');
 
         $this->id = Data::string($data, 'id');
         $this->uuid = Data::string($data, 'uuid');
@@ -71,8 +71,7 @@ readonly class Medicine
         $this->dosageForm = Data::nullableString($data, 'dosage_form');
         $this->strength = Data::nullableString($data, 'strength');
         $this->genericName = Data::nullableString($data, 'generic_name');
-        $this->manufacturer = Data::nullableString($data, 'manufacturer');
-        $this->manufacturerId = Data::nullableInt($data, 'manufacturer_id');
+        $this->manufacturer = $manufacturer === null ? null : new Manufacturer($manufacturer);
         $this->lastUpdated = Data::string($data, 'last_updated');
         $this->dgdaListed = Data::bool($data, 'dgda_listed');
         // tryFrom: a register added later reads as null here and stays in `raw`.

@@ -22,7 +22,7 @@ use Oushodh\Model\SearchResult;
  */
 class Client
 {
-    public const VERSION = '0.3.0';
+    public const VERSION = '0.4.0';
     public const DEFAULT_BASE_URL = 'https://api.oushodh.dev';
 
     private string $baseUrl;
@@ -199,7 +199,7 @@ class Client
     }
 
     /**
-     * One manufacturer by its ID, such as a medicine's `manufacturerId`.
+     * One manufacturer by its ID, such as a medicine's `manufacturer->id`.
      */
     public function getManufacturer(int $id): Manufacturer
     {
