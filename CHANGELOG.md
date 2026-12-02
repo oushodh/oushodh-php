@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2 Dec, 2026)
+
+- Added `lookupMedicines($refs)`: up to 100 medicines by ID in one `POST /v1/medicines/lookup`, with a `LookupResult` of
+  `LookupItem`s in the order sent. Each ref counts as one request.
+- Added `listManufacturers()`, `manufacturers()` (pages to the end) and `getManufacturer($id)`, with the models
+  `Manufacturer`, `ManufacturerName`, `ManufacturerAbout` and `ManufacturerPage`.
+- `listMedicines()` and `medicines()` take `generic:`, `form:` and `manufacturer:` filters.
+- `Medicine::$manufacturerId` is the ID for `getManufacturer()`.
+- Removed `ErrorCode::PlanLimit`: the API no longer sends `plan_limit`. An error code this version does not know is
+  still thrown by its status, with `errorCode` set to `null`.
+
 ## 0.2.0 (29 Nov, 2026)
 
 - Removed `Medicine::$sourceUrl`. The API no longer sends `source_url`, the page a record was read from.

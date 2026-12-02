@@ -18,7 +18,7 @@ use Oushodh\Exception\ServerException;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * Sends each GET with the key, the User-Agent and the timeout, and retries it.
+ * Sends each request with the key, the User-Agent and the timeout, and retries it. Every call is a read, so a retry is safe.
  *
  * @internal
  */
@@ -50,10 +50,31 @@ final class Transport
      */
     public function get(string $url, array $query, bool $withKey): ResponseInterface
     {
+        return $this->send('GET', $url, $query, $withKey);
+    }
+
+    /**
+     * @param array<string, mixed> $body sent as JSON
+     */
+    public function post(string $url, array $body): ResponseInterface
+    {
+        return $this->send('POST', $url, [], true, $body);
+    }
+
+    /**
+     * @param array<string, int|string|null> $query
+     * @param array<string, mixed>|null      $json
+     */
+    private function send(string $method, string $url, array $query, bool $withKey, ?array $json = null): ResponseInterface
+    {
         $headers = ['User-Agent' => $this->userAgent, 'Accept' => 'application/json'];
 
         if ($withKey) {
             $headers['Authorization'] = 'Bearer ' . $this->apiKey;
+        }
+
+        if ($json !== null) {
+            $headers['Content-Type'] = 'application/json';
         }
 
         $options = [
@@ -63,11 +84,15 @@ final class Transport
             'http_errors' => false,
         ];
 
+        if ($json !== null) {
+            $options['body'] = json_encode($json, \JSON_THROW_ON_ERROR);
+        }
+
         for ($attempt = 0; ; $attempt++) {
             $canRetry = $attempt < $this->maxRetries;
 
             try {
-                $response = $this->http->request('GET', $url, $options);
+                $response = $this->http->request($method, $url, $options);
             } catch (TransferException $e) {
                 if ($canRetry) {
                     ($this->sleep)($this->backoff($attempt));

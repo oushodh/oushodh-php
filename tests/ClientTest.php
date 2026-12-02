@@ -73,6 +73,123 @@ final class ClientTest extends TestCase
         self::assertSame('MED-012933', $page->items[0]->id);
     }
 
+    public function testListMedicinesSendsTheFiltersOnlyWhenSet(): void
+    {
+        $client = $this->client([
+            $this->json(['items' => [], 'next' => null, 'total' => 0]),
+            $this->json(['items' => [], 'next' => null, 'total' => 0]),
+        ]);
+
+        $client->listMedicines(generic: 'Paracetamol', form: 'Tablet', manufacturer: 7);
+        $client->listMedicines(limit: 5);
+
+        self::assertSame(['generic' => 'Paracetamol', 'form' => 'Tablet', 'manufacturer' => '7'], $this->query($this->request(0)));
+        self::assertSame(['limit' => '5'], $this->query($this->request(1)));
+    }
+
+    public function testMedicinesPassesTheFiltersOnEveryPage(): void
+    {
+        $client = $this->client([
+            $this->json(['items' => [$this->medicine()], 'next' => 'c2', 'total' => 2]),
+            $this->json(['items' => [$this->medicine()], 'next' => null, 'total' => 2]),
+        ]);
+
+        self::assertCount(2, iterator_to_array($client->medicines(generic: 'Paracetamol', manufacturer: 7), false));
+        self::assertEquals(['generic' => 'Paracetamol', 'manufacturer' => '7', 'cursor' => 'c2'], $this->query($this->request(1)));
+    }
+
+    public function testManufacturerIdOfAMedicine(): void
+    {
+        $client = $this->client([$this->json(['items' => [$this->medicine(['manufacturer_id' => 7]), $this->medicine()], 'next' => null, 'total' => 2])]);
+
+        $items = $client->listMedicines()->items;
+
+        self::assertSame(7, $items[0]->manufacturerId);
+        self::assertNull($items[1]->manufacturerId);
+    }
+
+    public function testLookupMedicinesPostsRefsAndParsesFoundAndMissing(): void
+    {
+        $client = $this->client([$this->json(['items' => [
+            ['ref' => 'MED-012933', 'medicine' => $this->medicine()],
+            ['ref' => 'MED-1', 'medicine' => null, 'error' => ['code' => 'not_found', 'message' => 'No medicine has this ID.']],
+        ]])]);
+
+        $result = $client->lookupMedicines(['MED-012933', 'MED-1']);
+        $request = $this->request(0);
+
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('/v1/medicines/lookup', $request->getUri()->getPath());
+        self::assertSame('application/json', $request->getHeaderLine('Content-Type'));
+        self::assertSame('Bearer ' . self::KEY, $request->getHeaderLine('Authorization'));
+        self::assertSame('{"refs":["MED-012933","MED-1"]}', (string) $request->getBody());
+        self::assertSame('Napa 500 mg Tablet', $result->items[0]->medicine?->productName);
+        self::assertNull($result->items[0]->error);
+        self::assertSame('MED-1', $result->items[1]->ref);
+        self::assertNull($result->items[1]->medicine);
+        self::assertSame('not_found', $result->items[1]->error?->code);
+    }
+
+    public function testLookupMedicinesIsRetriedLikeAGet(): void
+    {
+        $client = $this->client([
+            $this->error(500, 'internal'),
+            $this->json(['items' => []]),
+        ]);
+
+        self::assertSame([], $client->lookupMedicines(['MED-1'])->items);
+        self::assertCount(2, $this->history);
+        self::assertSame('{"refs":["MED-1"]}', (string) $this->request(1)->getBody());
+    }
+
+    public function testListManufacturersParsesAPage(): void
+    {
+        $client = $this->client([$this->json(['items' => [$this->manufacturer()], 'next' => 'm2', 'total' => 40])]);
+
+        $page = $client->listManufacturers(limit: 10, cursor: 'c1', updatedSince: new \DateTimeImmutable('2026-11-08T15:30:00+06:00'));
+        $request = $this->request(0);
+
+        self::assertSame('/v1/manufacturers', $request->getUri()->getPath());
+        self::assertSame(['limit' => '10', 'cursor' => 'c1', 'updated_since' => '2026-11-08T09:30:00Z'], $this->query($request));
+        self::assertSame('m2', $page->next);
+        self::assertSame(40, $page->total);
+
+        $maker = $page->items[0];
+
+        self::assertSame(7, $maker->id);
+        self::assertSame('Beximco Pharmaceuticals PLC.', $maker->name);
+        self::assertSame('division', $maker->names[0]->role);
+        self::assertSame('Beximco Pharma Division', $maker->names[0]->name);
+        self::assertTrue($maker->dgdaListed);
+        self::assertNull($maker->licenceBio);
+        self::assertSame('allopathic', $maker->medicineType);
+        self::assertSame(['A line.'], $maker->about?->paragraphs);
+        self::assertFalse($maker->about->reviewed);
+        self::assertSame(120, $maker->medicines);
+    }
+
+    public function testManufacturersFollowsNext(): void
+    {
+        $client = $this->client([
+            $this->json(['items' => [$this->manufacturer()], 'next' => 'm2', 'total' => 2]),
+            $this->json(['items' => [$this->manufacturer(['id' => 8, 'about' => null])], 'next' => null, 'total' => 2]),
+        ]);
+
+        $makers = iterator_to_array($client->manufacturers(), false);
+
+        self::assertSame([7, 8], [$makers[0]->id, $makers[1]->id]);
+        self::assertNull($makers[1]->about);
+        self::assertSame(['cursor' => 'm2'], $this->query($this->request(1)));
+    }
+
+    public function testGetManufacturer(): void
+    {
+        $client = $this->client([$this->json($this->manufacturer())]);
+
+        self::assertSame(7, $client->getManufacturer(7)->id);
+        self::assertSame('/v1/manufacturers/7', $this->request(0)->getUri()->getPath());
+    }
+
     public function testListMedicinesLeavesOutUnsetParameters(): void
     {
         $client = $this->client([$this->json(['items' => [], 'next' => null, 'total' => 0])]);
@@ -193,10 +310,22 @@ final class ClientTest extends TestCase
         yield '400' => [400, 'bad_request', BadRequestException::class];
         yield '401' => [401, 'unauthorized', AuthenticationException::class];
         yield '403 plan_expired' => [403, 'plan_expired', PlanException::class];
-        yield '403 plan_limit' => [403, 'plan_limit', PlanException::class];
         yield '404' => [404, 'not_found', NotFoundException::class];
         yield '429' => [429, 'rate_limited', RateLimitException::class];
         yield '500' => [500, 'internal', ServerException::class];
+    }
+
+    public function testAnUnknownErrorCodeStillThrowsByStatus(): void
+    {
+        $client = $this->client([$this->error(403, 'plan_limit')], maxRetries: 0);
+
+        try {
+            $client->getMedicine('MED-1');
+            self::fail('No exception');
+        } catch (PlanException $e) {
+            self::assertSame(403, $e->status);
+            self::assertNull($e->errorCode);
+        }
     }
 
     public function testAnErrorBodyThatIsNotJson(): void
@@ -466,6 +595,32 @@ final class ClientTest extends TestCase
         $body = ['error' => ['code' => $code, 'message' => 'Something about ' . $code]];
 
         return new Response($status, ['Content-Type' => 'application/json'] + $headers, (string) json_encode($body));
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     *
+     * @return array<string, mixed>
+     */
+    private function manufacturer(array $overrides = []): array
+    {
+        return $overrides + [
+            'id' => 7,
+            'name' => 'Beximco Pharmaceuticals PLC.',
+            'names' => [['name' => 'Beximco Pharma Division', 'role' => 'division']],
+            'dgda_listed' => true,
+            'address' => 'Dhaka',
+            'licence' => null,
+            'licence_bio' => null,
+            'licence_non_bio' => 'L-1',
+            'licence_valid_until' => null,
+            'dgda_status' => 'Active',
+            'medicine_type' => 'allopathic',
+            'website' => 'https://www.example.com',
+            'about' => ['paragraphs' => ['A line.'], 'reviewed' => false],
+            'medicines' => 120,
+            'updated_at' => '2026-11-09T15:27:34Z',
+        ];
     }
 
     /**

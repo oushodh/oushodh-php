@@ -8,6 +8,9 @@ use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\ClientInterface;
 use Oushodh\Exception\OushodhException;
 use Oushodh\Http\Transport;
+use Oushodh\Model\LookupResult;
+use Oushodh\Model\Manufacturer;
+use Oushodh\Model\ManufacturerPage;
 use Oushodh\Model\Medicine;
 use Oushodh\Model\MedicineDetail;
 use Oushodh\Model\Meta;
@@ -19,7 +22,7 @@ use Oushodh\Model\SearchResult;
  */
 class Client
 {
-    public const VERSION = '0.2.0';
+    public const VERSION = '0.3.0';
     public const DEFAULT_BASE_URL = 'https://api.oushodh.dev';
 
     private string $baseUrl;
@@ -83,20 +86,21 @@ class Client
      * @param string|null                   $cursor       the `next` value from the page before
      * @param \DateTimeInterface|string|null $updatedSince only medicines changed at or after this time
      * @param string|null                   $q            only medicines whose brand, generic or manufacturer starts with these words
+     * @param string|null                   $generic      only medicines with this generic name, any case
+     * @param string|null                   $form         only medicines in this dosage form, any case
+     * @param int|null                      $manufacturer only medicines of this manufacturer, by its ID; a division counts under its company
      */
     public function listMedicines(
         ?int $limit = null,
         ?string $cursor = null,
         \DateTimeInterface|string|null $updatedSince = null,
         ?string $q = null,
+        ?string $generic = null,
+        ?string $form = null,
+        ?int $manufacturer = null,
     ): Page {
-        if ($updatedSince instanceof \DateTimeInterface) {
-            $updatedSince = \DateTimeImmutable::createFromInterface($updatedSince)
-                ->setTimezone(new \DateTimeZone('UTC'))
-                ->format('Y-m-d\TH:i:s\Z');
-        }
-
-        $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $updatedSince, 'q' => $q];
+        $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $this->time($updatedSince), 'q' => $q,
+            'generic' => $generic, 'form' => $form, 'manufacturer' => $manufacturer];
 
         return new Page($this->json('/v1/medicines', $query));
     }
@@ -111,9 +115,12 @@ class Client
         ?string $cursor = null,
         \DateTimeInterface|string|null $updatedSince = null,
         ?string $q = null,
+        ?string $generic = null,
+        ?string $form = null,
+        ?int $manufacturer = null,
     ): \Generator {
         do {
-            $page = $this->listMedicines($limit, $cursor, $updatedSince, $q);
+            $page = $this->listMedicines($limit, $cursor, $updatedSince, $q, $generic, $form, $manufacturer);
 
             foreach ($page->items as $medicine) {
                 yield $medicine;
@@ -142,6 +149,64 @@ class Client
     }
 
     /**
+     * Up to 100 medicines by ID in one call, an old ID or a UUID. The answer keeps the order of `$refs`, has no
+     * monograph, and gives each ref its medicine or an error (`not_found`, `ambiguous`). Each ref counts as one
+     * request against your minute and month. A count outside 1 to 100 is answered `400`.
+     *
+     * @param list<string> $refs
+     */
+    public function lookupMedicines(array $refs): LookupResult
+    {
+        return new LookupResult($this->json('/v1/medicines/lookup', body: ['refs' => $refs]));
+    }
+
+    /**
+     * One page of manufacturers, in the order of their permanent number.
+     *
+     * @param int|null                      $limit        manufacturers on one page, 1 to 500
+     * @param string|null                   $cursor       the `next` value from the page before
+     * @param \DateTimeInterface|string|null $updatedSince only manufacturers changed at or after this time
+     */
+    public function listManufacturers(
+        ?int $limit = null,
+        ?string $cursor = null,
+        \DateTimeInterface|string|null $updatedSince = null,
+    ): ManufacturerPage {
+        $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $this->time($updatedSince)];
+
+        return new ManufacturerPage($this->json('/v1/manufacturers', $query));
+    }
+
+    /**
+     * Every manufacturer, page by page, following `next` to the last page.
+     *
+     * @return \Generator<int, Manufacturer>
+     */
+    public function manufacturers(
+        ?int $limit = null,
+        ?string $cursor = null,
+        \DateTimeInterface|string|null $updatedSince = null,
+    ): \Generator {
+        do {
+            $page = $this->listManufacturers($limit, $cursor, $updatedSince);
+
+            foreach ($page->items as $manufacturer) {
+                yield $manufacturer;
+            }
+
+            $cursor = $page->next;
+        } while ($cursor !== null);
+    }
+
+    /**
+     * One manufacturer by its ID, such as a medicine's `manufacturerId`.
+     */
+    public function getManufacturer(int $id): Manufacturer
+    {
+        return new Manufacturer($this->json('/v1/manufacturers/' . $id));
+    }
+
+    /**
      * The address of a picture, such as `<sha256>.jpg`, `.png` or `.webp`. It needs no key.
      */
     public function imageUrl(string $file): string
@@ -165,17 +230,32 @@ class Client
         usleep($milliseconds * 1000);
     }
 
+    private function time(\DateTimeInterface|string|null $time): ?string
+    {
+        if ($time instanceof \DateTimeInterface) {
+            return \DateTimeImmutable::createFromInterface($time)
+                ->setTimezone(new \DateTimeZone('UTC'))
+                ->format('Y-m-d\TH:i:s\Z');
+        }
+
+        return $time;
+    }
+
     /**
      * @param array<string, int|string|null> $query
+     * @param array<string, mixed>|null      $body  when set, the call is a POST with this JSON body
      *
      * @return array<string, mixed>
      */
-    private function json(string $path, array $query = []): array
+    private function json(string $path, array $query = [], ?array $body = null): array
     {
-        $body = (string) $this->transport->get($this->baseUrl . $path, $query, true)->getBody();
+        $response = $body === null
+            ? $this->transport->get($this->baseUrl . $path, $query, true)
+            : $this->transport->post($this->baseUrl . $path, $body);
+        $text = (string) $response->getBody();
 
         try {
-            $data = json_decode($body, true, 512, \JSON_THROW_ON_ERROR);
+            $data = json_decode($text, true, 512, \JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
             throw new OushodhException('The API answered with a body that is not JSON.', null, null, $e);
         }
