@@ -113,7 +113,7 @@ Search has no cursor. To page through every match, use `medicines(q: ...)`.
 - `generic`: only medicines with this generic name, written as `genericName` gives it, any case. It lists the
   medicines with that generic name.
 - `form`: only medicines in this dosage form, written as `dosageForm` gives it, any case.
-- `manufacturer`: only medicines of this manufacturer, by its ID (`$medicine->manufacturerId`). A division's medicines
+- `manufacturer`: only medicines of this manufacturer, by its ID (`$medicine->manufacturer?->id`). A division's medicines
   count under its company.
 
 ```php
@@ -142,12 +142,12 @@ Each ref counts as one request against your minute and month, so a batch fits in
 
 ## Manufacturers
 
-A manufacturer is a company under its DGDA register name. `$medicine->manufacturerId` is the ID to pass to
-`getManufacturer()`; a medicine's `manufacturer` can be a division or another spelling of that company, and
-`names` lists them (`role` is `division` or `name`).
+A manufacturer is a company under its DGDA register name. A medicine's `manufacturer` is the whole `Manufacturer`
+(or `null` when it has none), the same object `getManufacturer()` answers: `$medicine->manufacturer?->name`. `names`
+lists its divisions and other spellings (`role` is `division` or `name`).
 
 ```php
-$maker = $oushodh->getManufacturer($medicine->manufacturerId);
+$maker = $oushodh->getManufacturer($medicine->manufacturer->id);
 
 echo $maker->name, ': ', $maker->medicines, " medicines\n";
 

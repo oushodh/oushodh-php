@@ -20,6 +20,7 @@ use Oushodh\Exception\PlanException;
 use Oushodh\Exception\RateLimitException;
 use Oushodh\Exception\ServerException;
 use Oushodh\MedicineType;
+use Oushodh\Model\Manufacturer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -98,14 +99,18 @@ final class ClientTest extends TestCase
         self::assertEquals(['generic' => 'Paracetamol', 'manufacturer' => '7', 'cursor' => 'c2'], $this->query($this->request(1)));
     }
 
-    public function testManufacturerIdOfAMedicine(): void
+    public function testManufacturerOfAMedicineIsTheObjectOrNull(): void
     {
-        $client = $this->client([$this->json(['items' => [$this->medicine(['manufacturer_id' => 7]), $this->medicine()], 'next' => null, 'total' => 2])]);
+        $client = $this->client([$this->json(['items' => [$this->medicine(['manufacturer' => $this->manufacturer()]), $this->medicine()], 'next' => null, 'total' => 2])]);
 
         $items = $client->listMedicines()->items;
 
-        self::assertSame(7, $items[0]->manufacturerId);
-        self::assertNull($items[1]->manufacturerId);
+        self::assertInstanceOf(Manufacturer::class, $items[0]->manufacturer);
+        self::assertSame(7, $items[0]->manufacturer->id);
+        self::assertSame('Beximco Pharmaceuticals PLC.', $items[0]->manufacturer->name);
+        self::assertSame('Beximco Pharma Division', $items[0]->manufacturer->names[0]->name);
+        self::assertSame(['A line.'], $items[0]->manufacturer->about?->paragraphs);
+        self::assertNull($items[1]->manufacturer);
     }
 
     public function testLookupMedicinesPostsRefsAndParsesFoundAndMissing(): void
