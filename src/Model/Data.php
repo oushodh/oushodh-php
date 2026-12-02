@@ -84,6 +84,18 @@ final class Data
     /**
      * @param array<array-key, mixed> $data
      */
+    public static function nullableInt(array $data, string $key): ?int
+    {
+        if (($data[$key] ?? null) === null) {
+            return null;
+        }
+
+        return self::int($data, $key);
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     */
     public static function bool(array $data, string $key): bool
     {
         $value = $data[$key] ?? null;

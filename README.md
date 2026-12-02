@@ -54,10 +54,14 @@ echo $medicine->productName, ': ', $medicine->prices->unit?->amount, " BDT a uni
 | Method                                              | Route                           | Returns                   |
 | --------------------------------------------------- | ------------------------------- | ------------------------- |
 | `meta()`                                            | `GET /v1/meta`                  | `Meta`                    |
-| `listMedicines(limit:, cursor:, updatedSince:, q:)` | `GET /v1/medicines`             | `Page`                    |
-| `medicines(limit:, cursor:, updatedSince:, q:)`     | `GET /v1/medicines`, every page | `Generator` of `Medicine` |
+| `listMedicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:)` | `GET /v1/medicines` | `Page` |
+| `medicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:)` | `GET /v1/medicines`, every page | `Generator` of `Medicine` |
 | `search($q, limit:)`                                | `GET /v1/medicines/search`      | `SearchResult`            |
 | `getMedicine($ref)`                                 | `GET /v1/medicines/{ref}`       | `MedicineDetail`          |
+| `lookupMedicines($refs)`                            | `POST /v1/medicines/lookup`     | `LookupResult`            |
+| `listManufacturers(limit:, cursor:, updatedSince:)` | `GET /v1/manufacturers`         | `ManufacturerPage`        |
+| `manufacturers(limit:, cursor:, updatedSince:)`     | `GET /v1/manufacturers`, every page | `Generator` of `Manufacturer` |
+| `getManufacturer($id)`                              | `GET /v1/manufacturers/{id}`    | `Manufacturer`            |
 | `imageUrl($file)`                                   | none                            | the picture's address     |
 | `getImage($file)`                                   | `GET /v1/images/{file}`         | the picture's bytes       |
 
@@ -100,6 +104,61 @@ foreach ($oushodh->medicines(limit: 500) as $medicine) {
 ```
 
 Search has no cursor. To page through every match, use `medicines(q: ...)`.
+
+## Filters
+
+`listMedicines()` and `medicines()` take three more filters. Each is sent only when you set it, and they combine with
+`q`:
+
+- `generic`: only medicines with this generic name, written as `genericName` gives it, any case. It lists the
+  medicines with that generic name.
+- `form`: only medicines in this dosage form, written as `dosageForm` gives it, any case.
+- `manufacturer`: only medicines of this manufacturer, by its ID (`$medicine->manufacturerId`). A division's medicines
+  count under its company.
+
+```php
+foreach ($oushodh->medicines(generic: 'Paracetamol', form: 'Tablet') as $medicine) {
+    echo $medicine->id, ' ', $medicine->productName, "\n";
+}
+```
+
+## Looking up many medicines
+
+`lookupMedicines()` takes 1 to 100 IDs, old IDs or UUIDs, and answers in one call. `items` keeps the order of the
+refs. Each item has the `ref` as sent, and either a `medicine` or `null` with an `error`: `not_found` (no medicine
+has this ID) or `ambiguous` (a display ID in more than one profile: send the UUID). A lookup leaves out the
+monograph; use `getMedicine()` for that. The client does not check the count: the API answers `400` for none or for
+more than 100.
+
+```php
+$result = $oushodh->lookupMedicines(['MED-012933', 'MED-999999']);
+
+foreach ($result->items as $item) {
+    echo $item->ref, ': ', $item->medicine?->productName ?? $item->error?->code, "\n";
+}
+```
+
+Each ref counts as one request against your minute and month, so a batch fits in what is left or is refused whole.
+
+## Manufacturers
+
+A manufacturer is a company under its DGDA register name. `$medicine->manufacturerId` is the ID to pass to
+`getManufacturer()`; a medicine's `manufacturer` can be a division or another spelling of that company, and
+`names` lists them (`role` is `division` or `name`).
+
+```php
+$maker = $oushodh->getManufacturer($medicine->manufacturerId);
+
+echo $maker->name, ': ', $maker->medicines, " medicines\n";
+
+foreach ($oushodh->manufacturers(limit: 500) as $maker) {
+    // ...
+}
+```
+
+`listManufacturers()` pages like `listMedicines()` (`items`, `next`, `total`) and takes `updatedSince`.
+`about` is a short profile (`paragraphs`, `reviewed`) or `null`; `reviewed` is `false` while no person has checked the
+text. An unknown ID throws a `NotFoundException`.
 
 ## Keeping a copy in sync
 
@@ -201,7 +260,7 @@ whole account. On a plan, a test app's keys run at 10 a minute and share 5,000 r
   then 1 s, and so on, plus a random part.
 - The client never retries a `400`, `401`, `403` or `404`: the same request gets the same answer.
 
-Every route is a `GET`, so a retry is always safe.
+Every route is a read, `lookupMedicines()` (a `POST`) included, so a retry is always safe.
 
 ## Plans
 
@@ -211,8 +270,7 @@ requests a month, requests a minute per key, the number of API keys, and how man
 term: the API does not enforce it.
 
 A `403 plan_expired` (`ErrorCode::PlanExpired`) means the account's plan has ended, or a production app's key has no
-plan: the free tier runs test apps only. The API no longer sends `403 plan_limit`. `ErrorCode::PlanLimit` is deprecated
-and stays for one release so code that names it still runs.
+plan: the free tier runs test apps only.
 
 ## Configuration
 
