@@ -245,6 +245,18 @@ final class ClientTest extends TestCase
         self::assertCount(1, $result->items);
     }
 
+    public function testSearchByBarcodeSendsCodeAndOptions(): void
+    {
+        $client = $this->client([$this->json(['items' => [$this->medicine()], 'total' => 1])]);
+
+        $result = $client->searchByBarcode('036000291452', 5, 10, 'manufacturer');
+        $request = $this->request(0);
+
+        self::assertSame('/v1/medicines/barcode', $request->getUri()->getPath());
+        self::assertSame(['code' => '036000291452', 'limit' => '5', 'offset' => '10', 'expand' => 'manufacturer'], $this->query($request));
+        self::assertSame(1, $result->total);
+    }
+
     public function testGetMedicineReadsTheMonograph(): void
     {
         $monograph = ['source' => 'source_a', 'indications' => 'Fever', 'composition' => null, 'pharmacology' => null,

@@ -140,6 +140,21 @@ class Client
         return new SearchResult($this->json('/v1/medicines/search', ['q' => $q, 'limit' => $limit]));
     }
 
+    /** Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only. */
+    public function searchByBarcode(
+        string $code,
+        ?int $limit = null,
+        ?int $offset = null,
+        ?string $expand = null,
+    ): SearchResult {
+        return new SearchResult($this->json('/v1/medicines/barcode', [
+            'code' => $code,
+            'limit' => $limit,
+            'offset' => $offset,
+            'expand' => $expand,
+        ]));
+    }
+
     /**
      * One medicine, with its monograph, by its ID in any profile, an old ID or its UUID.
      */

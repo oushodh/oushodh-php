@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `searchByBarcode` for exact GTIN lookup with paging and manufacturer expansion.
+
 ## 0.4.0 (2 Dec, 2026)
 
 - Breaking: `Medicine::$manufacturer` is now the `Manufacturer` object, or `null` when a medicine has none (API 1.2.0).

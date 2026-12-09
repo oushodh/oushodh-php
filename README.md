@@ -74,6 +74,16 @@ Fields keep their API names in camel case: `product_name` is `$medicine->product
 `null`. Every model also has `raw`, the object as the API sent it, so a field added after this version is still
 there: `$medicine->raw['new_field']`.
 
+## Search by barcode
+
+Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 50 (default 20), `offset` defaults to 0, and `expand` may be `manufacturer`.
+
+```php
+$result = $oushodh->searchByBarcode('036000291452', limit: 5, offset: 10, expand: 'manufacturer');
+```
+
+The result uses the same `items` and `total` shape as medicine search. A match identifies a product/package; it does not verify a particular pack's authenticity, batch, or expiry.
+
 ## Paging
 
 `listMedicines()` returns one page: `items`, `next` and `total`. Pass `next` back as `cursor` for the next page.
