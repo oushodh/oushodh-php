@@ -22,7 +22,7 @@ use Oushodh\Model\SearchResult;
  */
 class Client
 {
-    public const VERSION = '0.4.0';
+    public const VERSION = '0.5.0';
     public const DEFAULT_BASE_URL = 'https://api.oushodh.dev';
 
     private string $baseUrl;
