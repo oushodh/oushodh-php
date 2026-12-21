@@ -407,6 +407,24 @@ final class ClientTest extends TestCase
         self::assertCount(3, $this->history);
     }
 
+    public function testDailyCodesAreNotRetried(): void
+    {
+        foreach (['daily_page_limit', 'sweep_paused', 'daily_limit'] as $code) {
+            $this->sleeps = [];
+            $client = $this->client([$this->error(429, $code, ['Retry-After' => '43200'])]);
+
+            try {
+                $client->meta();
+                self::fail('No exception');
+            } catch (RateLimitException $e) {
+                self::assertSame(ErrorCode::from($code), $e->errorCode);
+                self::assertSame(43200, $e->retryAfter);
+            }
+
+            self::assertSame([], $this->sleeps);
+        }
+    }
+
     public function testQuotaExceededIsNotRetried(): void
     {
         $client = $this->client([$this->error(429, 'quota_exceeded', ['Retry-After' => '86400'])]);
