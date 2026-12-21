@@ -82,13 +82,15 @@ class Client
     /**
      * One page of medicines, in the order of their permanent number.
      *
-     * @param int|null                      $limit        medicines on one page, 1 to 500
+     * @param int|null                      $limit        medicines on one page, 1 to 10
      * @param string|null                   $cursor       the `next` value from the page before
      * @param \DateTimeInterface|string|null $updatedSince only medicines changed at or after this time
      * @param string|null                   $q            only medicines whose brand, generic or manufacturer starts with these words
      * @param string|null                   $generic      only medicines with this generic name, any case
      * @param string|null                   $form         only medicines in this dosage form, any case
      * @param int|null                      $manufacturer only medicines of this manufacturer, by its ID; a division counts under its company
+     * @param MedicineType|string|null      $type         only medicines of this register: allopathic, homoeopathic, herbal, ayurvedic or unani
+     * @param bool|null                     $dgdaListed   true for medicines on a DGDA register, false for the rest
      */
     public function listMedicines(
         ?int $limit = null,
@@ -98,9 +100,12 @@ class Client
         ?string $generic = null,
         ?string $form = null,
         ?int $manufacturer = null,
+        MedicineType|string|null $type = null,
+        ?bool $dgdaListed = null,
     ): Page {
         $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $this->time($updatedSince), 'q' => $q,
-            'generic' => $generic, 'form' => $form, 'manufacturer' => $manufacturer];
+            'generic' => $generic, 'form' => $form, 'manufacturer' => $manufacturer,
+            'type' => $this->type($type), 'dgda_listed' => $this->flag($dgdaListed)];
 
         return new Page($this->json('/v1/medicines', $query));
     }
@@ -118,9 +123,11 @@ class Client
         ?string $generic = null,
         ?string $form = null,
         ?int $manufacturer = null,
+        MedicineType|string|null $type = null,
+        ?bool $dgdaListed = null,
     ): \Generator {
         do {
-            $page = $this->listMedicines($limit, $cursor, $updatedSince, $q, $generic, $form, $manufacturer);
+            $page = $this->listMedicines($limit, $cursor, $updatedSince, $q, $generic, $form, $manufacturer, $type, $dgdaListed);
 
             foreach ($page->items as $medicine) {
                 yield $medicine;
@@ -133,14 +140,37 @@ class Client
     /**
      * The best matches for a person typing a name, best match first.
      *
-     * @param int|null $limit most medicines to return, 1 to 50
+     * @param int|null                 $limit        most medicines to return, 1 to 10
+     * @param int|null                 $offset       matches to skip, from 0, to page through them
+     * @param string|null              $form         only medicines in this dosage form, any case
+     * @param int|null                 $manufacturer only medicines of this manufacturer, by its ID
+     * @param MedicineType|string|null $type         only medicines of this register
+     * @param bool|null                $dgdaListed   true for medicines on a DGDA register, false for the rest
      */
-    public function search(string $q, ?int $limit = null): SearchResult
-    {
-        return new SearchResult($this->json('/v1/medicines/search', ['q' => $q, 'limit' => $limit]));
+    public function search(
+        string $q,
+        ?int $limit = null,
+        ?int $offset = null,
+        ?string $form = null,
+        ?int $manufacturer = null,
+        MedicineType|string|null $type = null,
+        ?bool $dgdaListed = null,
+    ): SearchResult {
+        return new SearchResult($this->json('/v1/medicines/search', [
+            'q' => $q,
+            'limit' => $limit,
+            'offset' => $offset,
+            'form' => $form,
+            'manufacturer' => $manufacturer,
+            'type' => $this->type($type),
+            'dgda_listed' => $this->flag($dgdaListed),
+        ]));
     }
 
-    /** Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only. */
+    /**
+     * Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only.
+     * `$expand = 'manufacturer'` needs a paid plan: a free key gets `403 plan_required`.
+     */
     public function searchByBarcode(
         string $code,
         ?int $limit = null,
@@ -164,9 +194,9 @@ class Client
     }
 
     /**
-     * Up to 100 medicines by ID in one call, an old ID or a UUID. The answer keeps the order of `$refs`, has no
+     * Up to 10 medicines by ID in one call, an old ID or a UUID. The answer keeps the order of `$refs`, has no
      * monograph, and gives each ref its medicine or an error (`not_found`, `ambiguous`). Each ref counts as one
-     * request against your minute and month. A count outside 1 to 100 is answered `400`.
+     * request against your minute and month. A count outside 1 to 10 is answered `400`.
      *
      * @param list<string> $refs
      */
@@ -178,7 +208,7 @@ class Client
     /**
      * One page of manufacturers, in the order of their permanent number.
      *
-     * @param int|null                      $limit        manufacturers on one page, 1 to 500
+     * @param int|null                      $limit        manufacturers on one page, 1 to 10
      * @param string|null                   $cursor       the `next` value from the page before
      * @param \DateTimeInterface|string|null $updatedSince only manufacturers changed at or after this time
      */
@@ -243,6 +273,16 @@ class Client
     protected function sleep(int $milliseconds): void
     {
         usleep($milliseconds * 1000);
+    }
+
+    private function type(MedicineType|string|null $type): ?string
+    {
+        return $type instanceof MedicineType ? $type->value : $type;
+    }
+
+    private function flag(?bool $value): ?string
+    {
+        return $value === null ? null : ($value ? 'true' : 'false');
     }
 
     private function time(\DateTimeInterface|string|null $time): ?string

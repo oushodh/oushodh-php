@@ -12,8 +12,15 @@ enum ErrorCode: string
     case BadRequest = 'bad_request';
     case Unauthorized = 'unauthorized';
     case PlanExpired = 'plan_expired';
+    case PlanRequired = 'plan_required';
+    case InvalidCursor = 'invalid_cursor';
+    case BodyTooLarge = 'body_too_large';
     case NotFound = 'not_found';
     case RateLimited = 'rate_limited';
     case QuotaExceeded = 'quota_exceeded';
+    case DailyPageLimit = 'daily_page_limit';
+    case DailyLimit = 'daily_limit';
+    case SweepPaused = 'sweep_paused';
+    case Busy = 'busy';
     case Internal = 'internal';
 }
