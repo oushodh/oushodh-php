@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `ErrorCode` lists `plan_required`, `invalid_cursor`, `body_too_large`, `daily_page_limit`, `daily_limit`, `sweep_paused` and `busy`.
+- The client retries only `429 rate_limited`: a test now pins that the daily codes throw at once.
+- Docs: free plan is 300 requests a month, lists and search return at most 10 items, lookup takes at most 10 refs.
 - Add `searchByBarcode` for exact GTIN lookup with paging and manufacturer expansion.
 
 ## 0.4.0 (2 Dec, 2026)

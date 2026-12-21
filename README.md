@@ -24,7 +24,7 @@ composer require oushodh/oushodh-php
 ## Quickstart
 
 Sign up at [app.oushodh.dev/sign-up](https://app.oushodh.dev/sign-up) with your email or Google. A new account starts
-free: one key on a test app, 1,000 requests a month and 10 a minute. On the API keys page, add a test app, then make a
+free: one key on a test app, 300 requests a month and 10 a minute. On the API keys page, add a test app, then make a
 key for it. A key starts with `oush_` and is shown once. Keep it on your server: never put it in a web page or an app.
 A production app needs a plan; plans start at $5 a month ([pricing](https://oushodh.dev/pricing)).
 
@@ -76,10 +76,10 @@ there: `$medicine->raw['new_field']`.
 
 ## Search by barcode
 
-Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 50 (default 20), `offset` defaults to 0, and `expand` may be `manufacturer`.
+Use `searchByBarcode` for exact GTIN lookup. Pass the digits as a string to preserve leading zeroes. The API validates the check digit and returns reviewed package matches only. `limit` is 1 to 10 (default 10), `offset` defaults to 0, and `expand` may be `manufacturer`. `expand` needs a paid plan: a free key gets `403 plan_required`.
 
 ```php
-$result = $oushodh->searchByBarcode('036000291452', limit: 5, offset: 10, expand: 'manufacturer');
+$result = $oushodh->searchByBarcode('036000291452');
 ```
 
 The result uses the same `items` and `total` shape as medicine search. A match identifies a product/package; it does not verify a particular pack's authenticity, batch, or expiry.
@@ -87,10 +87,10 @@ The result uses the same `items` and `total` shape as medicine search. A match i
 ## Paging
 
 `listMedicines()` returns one page: `items`, `next` and `total`. Pass `next` back as `cursor` for the next page.
-`next` is `null` on the last page. `limit` is 1 to 500, and 100 when you leave it out.
+`next` is `null` on the last page. `limit` is 1 to 10, and 10 when you leave it out. A larger number returns 10.
 
 ```php
-$page = $oushodh->listMedicines(limit: 500);
+$page = $oushodh->listMedicines(limit: 10);
 
 while (true) {
     foreach ($page->items as $medicine) {
@@ -101,14 +101,14 @@ while (true) {
         break;
     }
 
-    $page = $oushodh->listMedicines(limit: 500, cursor: $page->next);
+    $page = $oushodh->listMedicines(limit: 10, cursor: $page->next);
 }
 ```
 
 `medicines()` does the same for you. It yields every medicine and follows `next` to the end:
 
 ```php
-foreach ($oushodh->medicines(limit: 500) as $medicine) {
+foreach ($oushodh->medicines(limit: 10) as $medicine) {
     echo $medicine->id, ' ', $medicine->productName, "\n";
 }
 ```
@@ -134,11 +134,11 @@ foreach ($oushodh->medicines(generic: 'Paracetamol', form: 'Tablet') as $medicin
 
 ## Looking up many medicines
 
-`lookupMedicines()` takes 1 to 100 IDs, old IDs or UUIDs, and answers in one call. `items` keeps the order of the
+`lookupMedicines()` takes 1 to 10 IDs, old IDs or UUIDs, and answers in one call. `items` keeps the order of the
 refs. Each item has the `ref` as sent, and either a `medicine` or `null` with an `error`: `not_found` (no medicine
 has this ID) or `ambiguous` (a display ID in more than one profile: send the UUID). A lookup leaves out the
 monograph; use `getMedicine()` for that. The client does not check the count: the API answers `400` for none or for
-more than 100.
+more than 10.
 
 ```php
 $result = $oushodh->lookupMedicines(['MED-012933', 'MED-999999']);
@@ -161,7 +161,7 @@ $maker = $oushodh->getManufacturer($medicine->manufacturer->id);
 
 echo $maker->name, ': ', $maker->medicines, " medicines\n";
 
-foreach ($oushodh->manufacturers(limit: 500) as $maker) {
+foreach ($oushodh->manufacturers(limit: 10) as $maker) {
     // ...
 }
 ```
@@ -181,7 +181,7 @@ Copy every medicine once, then fetch only what changed.
 ```php
 $since = loadLastSync(); // null on the first sync
 
-foreach ($oushodh->medicines(limit: 500, updatedSince: $since) as $medicine) {
+foreach ($oushodh->medicines(limit: 10, updatedSince: $since) as $medicine) {
     saveMedicine($medicine->uuid, $medicine);
 
     if ($since === null || $medicine->lastUpdated > $since) {
@@ -224,15 +224,16 @@ Every error is an `Oushodh\Exception\OushodhException`. It has `status`, the HTT
 `Oushodh\ErrorCode`. Match on the class or on `errorCode`, never on the message: the message is for people and may
 change.
 
-| Class                     | Status | `errorCode`                      |
-| ------------------------- | ------ | -------------------------------- |
-| `BadRequestException`     | 400    | `BadRequest`                     |
-| `AuthenticationException` | 401    | `Unauthorized`                   |
-| `PlanException`           | 403    | `PlanExpired`                    |
-| `NotFoundException`       | 404    | `NotFound`                       |
-| `RateLimitException`      | 429    | `RateLimited` or `QuotaExceeded` |
-| `ServerException`         | 5xx    | `Internal`                       |
-| `ConnectionException`     | none   | none: no answer came back        |
+| Class                     | Status | `errorCode`                                                                  |
+| ------------------------- | ------ | ---------------------------------------------------------------------------- |
+| `BadRequestException`     | 400    | `BadRequest` or `InvalidCursor`                                              |
+| `AuthenticationException` | 401    | `Unauthorized`                                                               |
+| `PlanException`           | 403    | `PlanExpired` or `PlanRequired`                                              |
+| `NotFoundException`       | 404    | `NotFound`                                                                   |
+| `OushodhException`        | 413    | `BodyTooLarge`                                                               |
+| `RateLimitException`      | 429    | `RateLimited`, `QuotaExceeded`, `DailyPageLimit`, `SweepPaused` or `DailyLimit` |
+| `ServerException`         | 5xx    | `Internal` or `Busy` (503)                                                   |
+| `ConnectionException`     | none   | none: no answer came back                                                    |
 
 When an error body is not JSON, `errorCode` is `null` and the message is `HTTP <status>`. The key never appears in an
 error message.
@@ -258,17 +259,19 @@ try {
 Your plan sets how many requests each key may make in a minute (60 a minute on Developer). It also sets how many
 requests your account may make in a month. See [Rate limits](https://oushodh.dev/docs/rate-limits).
 
-An account with no plan is on the free tier: test apps only, one key, 10 requests a minute and 1,000 a month for the
-whole account. On a plan, a test app's keys run at 10 a minute and share 5,000 requests a month.
+An account with no plan is on the free tier: test apps only, one key, 10 requests a minute and 300 a month for the
+whole account. On a plan, a test app's keys run at 10 a minute and share the plan's monthly requests.
 
 - Over the minute's limit, the API answers `429 rate_limited`. The `Retry-After` header says how many seconds to wait.
   The client waits that long and tries again, up to `maxRetries` times. After that it throws a `RateLimitException`
   with the seconds in `retryAfter`.
-- When the month's requests are used up, the API answers `429 quota_exceeded` until the next month. The client never
-  retries it. It throws a `RateLimitException` at once, and `retryAfter` counts the seconds to the next month.
+- The client retries only `rate_limited`. It throws a `RateLimitException` at once for `quota_exceeded`,
+  `daily_page_limit`, `sweep_paused` and `daily_limit`, and never sleeps on them. Their `Retry-After` runs to midnight
+  in Bangladesh (Asia/Dhaka) or to the end of the month, and `retryAfter` holds those seconds. Stop the job and start
+  again then.
 - After a `5xx` or a network error, the client backs off and tries again, up to `maxRetries` times. It waits 0.5 s,
   then 1 s, and so on, plus a random part.
-- The client never retries a `400`, `401`, `403` or `404`: the same request gets the same answer.
+- The client never retries a `400`, `401`, `403`, `404` or `413`: the same request gets the same answer.
 
 Every route is a read, `lookupMedicines()` (a `POST`) included, so a retry is always safe.
 
@@ -276,11 +279,14 @@ Every route is a read, `lookupMedicines()` (a `POST`) included, so a retry is al
 
 Every plan reads every medicine: lists, search, lookups by ID, images and `updated_since` sync. Plans differ in
 requests a month, requests a minute per key, the number of API keys, and how many production apps the licence allows
-(Developer 1, Team up to 5, Agency unlimited, Custom as agreed in writing). The production-app limit is a licence
-term: the API does not enforce it.
+(Developer 1, Team up to 5, Custom as agreed in writing). The portal enforces the production-app limit: an app
+over it gets `403 app_limit`.
 
 A `403 plan_expired` (`ErrorCode::PlanExpired`) means the account's plan has ended, or a production app's key has no
 plan: the free tier runs test apps only.
+
+A `403 plan_required` (`ErrorCode::PlanRequired`) means a free account asked for the manufacturer endpoints or
+`expand=manufacturer`.
 
 ## Configuration
 

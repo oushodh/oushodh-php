@@ -82,7 +82,7 @@ class Client
     /**
      * One page of medicines, in the order of their permanent number.
      *
-     * @param int|null                      $limit        medicines on one page, 1 to 500
+     * @param int|null                      $limit        medicines on one page, 1 to 10
      * @param string|null                   $cursor       the `next` value from the page before
      * @param \DateTimeInterface|string|null $updatedSince only medicines changed at or after this time
      * @param string|null                   $q            only medicines whose brand, generic or manufacturer starts with these words
@@ -133,14 +133,17 @@ class Client
     /**
      * The best matches for a person typing a name, best match first.
      *
-     * @param int|null $limit most medicines to return, 1 to 50
+     * @param int|null $limit most medicines to return, 1 to 10
      */
     public function search(string $q, ?int $limit = null): SearchResult
     {
         return new SearchResult($this->json('/v1/medicines/search', ['q' => $q, 'limit' => $limit]));
     }
 
-    /** Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only. */
+    /**
+     * Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only.
+     * `$expand = 'manufacturer'` needs a paid plan: a free key gets `403 plan_required`.
+     */
     public function searchByBarcode(
         string $code,
         ?int $limit = null,
@@ -164,9 +167,9 @@ class Client
     }
 
     /**
-     * Up to 100 medicines by ID in one call, an old ID or a UUID. The answer keeps the order of `$refs`, has no
+     * Up to 10 medicines by ID in one call, an old ID or a UUID. The answer keeps the order of `$refs`, has no
      * monograph, and gives each ref its medicine or an error (`not_found`, `ambiguous`). Each ref counts as one
-     * request against your minute and month. A count outside 1 to 100 is answered `400`.
+     * request against your minute and month. A count outside 1 to 10 is answered `400`.
      *
      * @param list<string> $refs
      */
@@ -178,7 +181,7 @@ class Client
     /**
      * One page of manufacturers, in the order of their permanent number.
      *
-     * @param int|null                      $limit        manufacturers on one page, 1 to 500
+     * @param int|null                      $limit        manufacturers on one page, 1 to 10
      * @param string|null                   $cursor       the `next` value from the page before
      * @param \DateTimeInterface|string|null $updatedSince only manufacturers changed at or after this time
      */
