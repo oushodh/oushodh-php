@@ -16,6 +16,9 @@ readonly class Medicine
     public string $id;
     public string $uuid;
     public string $brand;
+
+    /** The brand to show people. The API always sends it; null only if an older answer lacks it. */
+    public ?string $displayBrand;
     public ?string $category;
     public string $productName;
     public ?string $productImage;
@@ -55,6 +58,7 @@ readonly class Medicine
         $this->id = Data::string($data, 'id');
         $this->uuid = Data::string($data, 'uuid');
         $this->brand = Data::string($data, 'brand');
+        $this->displayBrand = Data::nullableString($data, 'display_brand');
         $this->category = Data::nullableString($data, 'category');
         $this->productName = Data::string($data, 'product_name');
         $this->productImage = Data::nullableString($data, 'product_image');

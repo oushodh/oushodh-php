@@ -54,9 +54,9 @@ echo $medicine->productName, ': ', $medicine->prices->unit?->amount, " BDT a uni
 | Method                                              | Route                           | Returns                   |
 | --------------------------------------------------- | ------------------------------- | ------------------------- |
 | `meta()`                                            | `GET /v1/meta`                  | `Meta`                    |
-| `listMedicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:)` | `GET /v1/medicines` | `Page` |
-| `medicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:)` | `GET /v1/medicines`, every page | `Generator` of `Medicine` |
-| `search($q, limit:)`                                | `GET /v1/medicines/search`      | `SearchResult`            |
+| `listMedicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines` | `Page` |
+| `medicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines`, every page | `Generator` of `Medicine` |
+| `search($q, limit:, offset:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines/search`      | `SearchResult`            |
 | `getMedicine($ref)`                                 | `GET /v1/medicines/{ref}`       | `MedicineDetail`          |
 | `lookupMedicines($refs)`                            | `POST /v1/medicines/lookup`     | `LookupResult`            |
 | `listManufacturers(limit:, cursor:, updatedSince:)` | `GET /v1/manufacturers`         | `ManufacturerPage`        |
@@ -117,7 +117,7 @@ Search has no cursor. To page through every match, use `medicines(q: ...)`.
 
 ## Filters
 
-`listMedicines()` and `medicines()` take three more filters. Each is sent only when you set it, and they combine with
+`listMedicines()` and `medicines()` take five more filters. Each is sent only when you set it, and they combine with
 `q`:
 
 - `generic`: only medicines with this generic name, written as `genericName` gives it, any case. It lists the
@@ -125,12 +125,24 @@ Search has no cursor. To page through every match, use `medicines(q: ...)`.
 - `form`: only medicines in this dosage form, written as `dosageForm` gives it, any case.
 - `manufacturer`: only medicines of this manufacturer, by its ID (`$medicine->manufacturer?->id`). A division's medicines
   count under its company.
+- `type`: one of `'allopathic'`, `'homoeopathic'`, `'herbal'`, `'ayurvedic'` or `'unani'`, or a `MedicineType` case.
+- `dgdaListed`: `true` for medicines on a DGDA register, `false` for the rest.
 
 ```php
 foreach ($oushodh->medicines(generic: 'Paracetamol', form: 'Tablet') as $medicine) {
     echo $medicine->id, ' ', $medicine->productName, "\n";
 }
 ```
+
+`search()` takes `form`, `manufacturer`, `type` and `dgdaListed` too, with the same meaning, and `offset` to page
+through the matches. `limit` is 1 to 10 (default 10) and `offset` starts at 0.
+
+```php
+$pageTwo = $oushodh->search('napa', limit: 10, offset: 10, type: MedicineType::Allopathic, dgdaListed: true);
+```
+
+Every medicine has `displayBrand`, the brand to show people. It is `brand` with the dosage form and strength removed,
+when its own fields already state them. It is the same as `brand` when nothing needed a change.
 
 ## Looking up many medicines
 

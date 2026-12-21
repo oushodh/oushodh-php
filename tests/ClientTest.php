@@ -245,6 +245,52 @@ final class ClientTest extends TestCase
         self::assertCount(1, $result->items);
     }
 
+    public function testSearchSendsOffsetAndFiltersOnlyWhenSet(): void
+    {
+        $empty = $this->json(['items' => [], 'total' => 0]);
+        $client = $this->client([$empty, $empty, $this->json(['items' => [], 'total' => 0])]);
+
+        $client->search('napa', 10, 20, 'Tablet', 42, MedicineType::Allopathic, false);
+        $client->search('napa', dgdaListed: true, type: 'unani');
+        $client->search('napa');
+
+        self::assertSame(
+            ['q' => 'napa', 'limit' => '10', 'offset' => '20', 'form' => 'Tablet', 'manufacturer' => '42', 'type' => 'allopathic', 'dgda_listed' => 'false'],
+            $this->query($this->request(0)),
+        );
+        self::assertSame(['q' => 'napa', 'type' => 'unani', 'dgda_listed' => 'true'], $this->query($this->request(1)));
+        self::assertSame('q=napa', $this->request(2)->getUri()->getQuery());
+    }
+
+    public function testListMedicinesSendsTypeAndDgdaListed(): void
+    {
+        $page = ['items' => [], 'next' => null, 'total' => 0];
+        $client = $this->client([$this->json($page), $this->json($page)]);
+
+        $client->listMedicines(type: MedicineType::Herbal, dgdaListed: true);
+        iterator_to_array($client->medicines(type: 'unani', dgdaListed: false), false);
+
+        self::assertSame(['type' => 'herbal', 'dgda_listed' => 'true'], $this->query($this->request(0)));
+        self::assertSame(['type' => 'unani', 'dgda_listed' => 'false'], $this->query($this->request(1)));
+    }
+
+    public function testDisplayBrandIsPresentNullOrAbsent(): void
+    {
+        $absent = $this->medicine();
+        unset($absent['display_brand']);
+        $client = $this->client([$this->json(['items' => [
+            $this->medicine(['display_brand' => 'Napa Extra']),
+            $this->medicine(['display_brand' => null]),
+            $absent,
+        ], 'total' => 3])]);
+
+        $items = $client->search('napa')->items;
+
+        self::assertSame('Napa Extra', $items[0]->displayBrand);
+        self::assertNull($items[1]->displayBrand);
+        self::assertNull($items[2]->displayBrand);
+    }
+
     public function testSearchByBarcodeSendsCodeAndOptions(): void
     {
         $client = $this->client([$this->json(['items' => [$this->medicine()], 'total' => 1])]);
@@ -669,6 +715,7 @@ final class ClientTest extends TestCase
             'id' => 'MED-012933',
             'uuid' => '01a1ba6f-f4d6-7143-ac84-9376f520eef8',
             'brand' => 'Napa',
+            'display_brand' => 'Napa',
             'category' => null,
             'product_name' => 'Napa 500 mg Tablet',
             'product_image' => null,
