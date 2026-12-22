@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (22 Dec, 2026)
 
 - Fixed: every medicine that has a manufacturer threw `The API answered with an unexpected value for "names"`. On a
   medicine the API sends only the manufacturer's `id` and `name`.
