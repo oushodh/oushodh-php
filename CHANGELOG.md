@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (22 Dec, 2026)
+
+- Fixed: every medicine that has a manufacturer threw `The API answered with an unexpected value for "names"`. On a
+  medicine the API sends only the manufacturer's `id` and `name`.
+- `Manufacturer::$dgdaListed`, `$medicines` and `$updatedAt` can be `null`, and `$names` empty, on a medicine.
+  `getManufacturer()` still reads every field.
+
 ## 0.5.0 (21 Dec, 2026)
 
 - `search()` takes `offset` to page through the matches, and the filters `form`, `manufacturer`, `type` and `dgdaListed`.
