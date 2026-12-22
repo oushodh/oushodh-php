@@ -113,6 +113,20 @@ final class ClientTest extends TestCase
         self::assertNull($items[1]->manufacturer);
     }
 
+    public function testAMedicineCarriesTheShortManufacturerTheApiSendsByDefault(): void
+    {
+        $client = $this->client([$this->json(['items' => [$this->medicine(['manufacturer' => ['id' => 7, 'name' => 'Beximco Pharmaceuticals PLC.']])], 'next' => null, 'total' => 1])]);
+
+        $maker = $client->listMedicines()->items[0]->manufacturer;
+
+        self::assertSame(7, $maker?->id);
+        self::assertSame('Beximco Pharmaceuticals PLC.', $maker->name);
+        self::assertSame([], $maker->names);
+        self::assertNull($maker->dgdaListed);
+        self::assertNull($maker->medicines);
+        self::assertNull($maker->updatedAt);
+    }
+
     public function testLookupMedicinesPostsRefsAndParsesFoundAndMissing(): void
     {
         $client = $this->client([$this->json(['items' => [

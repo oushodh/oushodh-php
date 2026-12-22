@@ -6,6 +6,9 @@ namespace Oushodh\Model;
 
 /**
  * A manufacturer, under its DGDA register name. A value no source gives is null.
+ *
+ * On a medicine the API sends only `id` and `name`: every other field is then null and `names` is empty.
+ * `getManufacturer()` reads the whole object (paid plans).
  */
 final readonly class Manufacturer
 {
@@ -14,7 +17,7 @@ final readonly class Manufacturer
 
     /** @var list<ManufacturerName> */
     public array $names;
-    public bool $dgdaListed;
+    public ?bool $dgdaListed;
     public ?string $address;
     public ?string $licence;
     public ?string $licenceBio;
@@ -26,8 +29,8 @@ final readonly class Manufacturer
     public ?ManufacturerAbout $about;
 
     /** how many medicines it makes, divisions included */
-    public int $medicines;
-    public string $updatedAt;
+    public ?int $medicines;
+    public ?string $updatedAt;
 
     /** @var array<string, mixed> */
     public array $raw;
@@ -41,8 +44,8 @@ final readonly class Manufacturer
 
         $this->id = Data::int($data, 'id');
         $this->name = Data::string($data, 'name');
-        $this->names = Data::objects($data, 'names', static fn(array $item) => new ManufacturerName($item));
-        $this->dgdaListed = Data::bool($data, 'dgda_listed');
+        $this->names = Data::objects($data + ['names' => []], 'names', static fn(array $item) => new ManufacturerName($item));
+        $this->dgdaListed = isset($data['dgda_listed']) ? Data::bool($data, 'dgda_listed') : null;
         $this->address = Data::nullableString($data, 'address');
         $this->licence = Data::nullableString($data, 'licence');
         $this->licenceBio = Data::nullableString($data, 'licence_bio');
@@ -52,8 +55,8 @@ final readonly class Manufacturer
         $this->medicineType = Data::nullableString($data, 'medicine_type');
         $this->website = Data::nullableString($data, 'website');
         $this->about = $about === null ? null : new ManufacturerAbout($about);
-        $this->medicines = Data::int($data, 'medicines');
-        $this->updatedAt = Data::string($data, 'updated_at');
+        $this->medicines = Data::nullableInt($data, 'medicines');
+        $this->updatedAt = Data::nullableString($data, 'updated_at');
         $this->raw = $data;
     }
 }
