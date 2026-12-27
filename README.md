@@ -166,8 +166,9 @@ Each ref counts as one request against your minute and month, so a batch fits in
 
 ## Manufacturers
 
-A manufacturer is a company under its DGDA register name. A medicine's `manufacturer` is the whole `Manufacturer`
-(or `null` when it has none), the same object `getManufacturer()` answers: `$medicine->manufacturer?->name`. `names`
+A manufacturer is a company under its DGDA register name. A medicine's `manufacturer` holds its `id`
+and `name` (or is `null` when it has none): `$medicine->manufacturer?->name`. `getManufacturer()`, on a paid plan,
+answers the whole object, where `names`
 lists its divisions and other spellings (`role` is `division` or `name`).
 
 ```php
@@ -245,7 +246,7 @@ change.
 | `PlanException`           | 403    | `PlanExpired` or `PlanRequired`                                              |
 | `NotFoundException`       | 404    | `NotFound`                                                                   |
 | `OushodhException`        | 413    | `BodyTooLarge`                                                               |
-| `RateLimitException`      | 429    | `RateLimited`, `QuotaExceeded`, `DailyPageLimit`, `SweepPaused` or `DailyLimit` |
+| `RateLimitException`      | 429    | `RateLimited`, `QuotaExceeded`, `DailyPageLimit`, `DailySearchLimit`, `SweepPaused` or `DailyLimit` |
 | `ServerException`         | 5xx    | `Internal` or `Busy` (503)                                                   |
 | `ConnectionException`     | none   | none: no answer came back                                                    |
 
