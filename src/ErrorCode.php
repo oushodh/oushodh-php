@@ -19,6 +19,7 @@ enum ErrorCode: string
     case RateLimited = 'rate_limited';
     case QuotaExceeded = 'quota_exceeded';
     case DailyPageLimit = 'daily_page_limit';
+    case DailySearchLimit = 'daily_search_limit';
     case DailyLimit = 'daily_limit';
     case SweepPaused = 'sweep_paused';
     case Busy = 'busy';

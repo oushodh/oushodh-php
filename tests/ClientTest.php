@@ -469,7 +469,7 @@ final class ClientTest extends TestCase
 
     public function testDailyCodesAreNotRetried(): void
     {
-        foreach (['daily_page_limit', 'sweep_paused', 'daily_limit'] as $code) {
+        foreach (['daily_page_limit', 'daily_search_limit', 'sweep_paused', 'daily_limit'] as $code) {
             $this->sleeps = [];
             $client = $this->client([$this->error(429, $code, ['Retry-After' => '43200'])]);
 

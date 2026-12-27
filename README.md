@@ -8,8 +8,9 @@ The official PHP client for the Oushodh API.
 
 ## What Oushodh is
 
-Oushodh serves Bangladesh medicine data over a REST API: brands, generics, prices and makers. Make a key in the member
-portal at [app.oushodh.dev](https://app.oushodh.dev), and read the docs at [oushodh.dev/docs](https://oushodh.dev/docs).
+Oushodh serves Bangladesh medicine data over a REST API: brands, generics, prices and manufacturers. Make a key in the
+member portal at [app.oushodh.dev](https://app.oushodh.dev), and read the docs at
+[oushodh.dev/docs](https://oushodh.dev/docs).
 
 The SDK needs PHP 8.2 or newer. Its one runtime dependency is Guzzle 8.
 
@@ -57,6 +58,7 @@ echo $medicine->productName, ': ', $medicine->prices->unit?->amount, " BDT a uni
 | `listMedicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines` | `Page` |
 | `medicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines`, every page | `Generator` of `Medicine` |
 | `search($q, limit:, offset:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines/search`      | `SearchResult`            |
+| `searchByBarcode($code, limit:, offset:, expand:)` | `GET /v1/medicines/barcode` | `SearchResult` |
 | `getMedicine($ref)`                                 | `GET /v1/medicines/{ref}`       | `MedicineDetail`          |
 | `lookupMedicines($refs)`                            | `POST /v1/medicines/lookup`     | `LookupResult`            |
 | `listManufacturers(limit:, cursor:, updatedSince:)` | `GET /v1/manufacturers`         | `ManufacturerPage`        |
@@ -278,9 +280,9 @@ whole account. On a plan, a test app's keys run at 10 a minute and share the pla
   The client waits that long and tries again, up to `maxRetries` times. After that it throws a `RateLimitException`
   with the seconds in `retryAfter`.
 - The client retries only `rate_limited`. It throws a `RateLimitException` at once for `quota_exceeded`,
-  `daily_page_limit`, `sweep_paused` and `daily_limit`, and never sleeps on them. Their `Retry-After` runs to midnight
-  in Bangladesh (Asia/Dhaka) or to the end of the month, and `retryAfter` holds those seconds. Stop the job and start
-  again then.
+  `daily_page_limit`, `daily_search_limit`, `sweep_paused` and `daily_limit`, and never sleeps on them. Their
+  `Retry-After` runs to midnight in Bangladesh (Asia/Dhaka) or to the end of the month, and `retryAfter` holds those
+  seconds. Stop the job and start again then.
 - After a `5xx` or a network error, the client backs off and tries again, up to `maxRetries` times. It waits 0.5 s,
   then 1 s, and so on, plus a random part.
 - The client never retries a `400`, `401`, `403`, `404` or `413`: the same request gets the same answer.
