@@ -8,7 +8,7 @@ use Oushodh\ErrorCode;
 
 /**
  * 429 rate_limited (too many requests in a minute), quota_exceeded (the month's requests are used up) or a daily code:
- * daily_page_limit, sweep_paused or daily_limit. Only rate_limited is retried.
+ * daily_page_limit, daily_search_limit, sweep_paused or daily_limit. Only rate_limited is retried.
  *
  * `retryAfter` is the seconds the `Retry-After` header says to wait, or null when it is missing.
  */

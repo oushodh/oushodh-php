@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `ErrorCode::DailySearchLimit`: a free or test key reached its searches for the day. It is not retried.
+- Docs: the barcode call is in the list of methods, and the README says manufacturers.
+
 ## 0.5.1 (22 Dec, 2026)
 
 - Fixed: every medicine that has a manufacturer threw `The API answered with an unexpected value for "names"`. On a
