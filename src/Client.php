@@ -10,8 +10,10 @@ use Oushodh\Exception\OushodhException;
 use Oushodh\Http\Transport;
 use Oushodh\Model\LookupResult;
 use Oushodh\Model\Manufacturer;
+use Oushodh\Model\ManufacturerCard;
 use Oushodh\Model\ManufacturerPage;
 use Oushodh\Model\Medicine;
+use Oushodh\Model\MedicineCard;
 use Oushodh\Model\MedicineDetail;
 use Oushodh\Model\Meta;
 use Oushodh\Model\Page;
@@ -22,7 +24,7 @@ use Oushodh\Model\SearchResult;
  */
 class Client
 {
-    public const VERSION = '0.5.1';
+    public const VERSION = '0.6.0';
     public const DEFAULT_BASE_URL = 'https://api.oushodh.dev';
 
     private string $baseUrl;
@@ -80,7 +82,7 @@ class Client
     }
 
     /**
-     * One page of medicines, in the order of their permanent number.
+     * One page of medicines, in the order of their permanent number. Short records, unless `$view` is `full`.
      *
      * @param int|null                      $limit        medicines on one page, 1 to 10
      * @param string|null                   $cursor       the `next` value from the page before
@@ -91,6 +93,10 @@ class Client
      * @param int|null                      $manufacturer only medicines of this manufacturer, by its ID; a division counts under its company
      * @param MedicineType|string|null      $type         only medicines of this register: allopathic, homoeopathic, herbal, ayurvedic or unani
      * @param bool|null                     $dgdaListed   true for medicines on a DGDA register, false for the rest
+     * @param 'card'|'full'|null            $view         `card` (the default) for short records, `full` for whole ones on a paid plan
+     * @param 'manufacturer'|null           $expand       puts each medicine's whole manufacturer in it, on a paid plan
+     *
+     * @return ($view is 'full' ? Page<Medicine> : Page<MedicineCard>)
      */
     public function listMedicines(
         ?int $limit = null,
@@ -102,18 +108,28 @@ class Client
         ?int $manufacturer = null,
         MedicineType|string|null $type = null,
         ?bool $dgdaListed = null,
+        ?string $view = null,
+        ?string $expand = null,
     ): Page {
         $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $this->time($updatedSince), 'q' => $q,
             'generic' => $generic, 'form' => $form, 'manufacturer' => $manufacturer,
-            'type' => $this->type($type), 'dgda_listed' => $this->flag($dgdaListed)];
+            'type' => $this->type($type), 'dgda_listed' => $this->flag($dgdaListed),
+            'view' => $view, 'expand' => $expand];
 
-        return new Page($this->json('/v1/medicines', $query));
+        $data = $this->json('/v1/medicines', $query);
+
+        return $view === 'full'
+            ? new Page($data, static fn(array $item) => new Medicine($item))
+            : new Page($data, static fn(array $item) => new MedicineCard($item));
     }
 
     /**
-     * Every medicine, page by page, following `next` to the last page.
+     * Every medicine, page by page, following `next` to the last page. Short records, unless `$view` is `full`.
      *
-     * @return \Generator<int, Medicine>
+     * @param 'card'|'full'|null  $view   `card` (the default) for short records, `full` for whole ones on a paid plan
+     * @param 'manufacturer'|null $expand puts each medicine's whole manufacturer in it, on a paid plan
+     *
+     * @return ($view is 'full' ? \Generator<int, Medicine> : \Generator<int, MedicineCard>)
      */
     public function medicines(
         ?int $limit = null,
@@ -125,9 +141,11 @@ class Client
         ?int $manufacturer = null,
         MedicineType|string|null $type = null,
         ?bool $dgdaListed = null,
+        ?string $view = null,
+        ?string $expand = null,
     ): \Generator {
         do {
-            $page = $this->listMedicines($limit, $cursor, $updatedSince, $q, $generic, $form, $manufacturer, $type, $dgdaListed);
+            $page = $this->listMedicines($limit, $cursor, $updatedSince, $q, $generic, $form, $manufacturer, $type, $dgdaListed, $view, $expand);
 
             foreach ($page->items as $medicine) {
                 yield $medicine;
@@ -138,7 +156,7 @@ class Client
     }
 
     /**
-     * The best matches for a person typing a name, best match first.
+     * The best matches for a person typing a name, best match first. Short records, unless `$view` is `full`.
      *
      * @param int|null                 $limit        most medicines to return, 1 to 10
      * @param int|null                 $offset       matches to skip, from 0, to page through them
@@ -146,6 +164,10 @@ class Client
      * @param int|null                 $manufacturer only medicines of this manufacturer, by its ID
      * @param MedicineType|string|null $type         only medicines of this register
      * @param bool|null                $dgdaListed   true for medicines on a DGDA register, false for the rest
+     * @param 'card'|'full'|null       $view         `card` (the default) for short records, `full` for whole ones on a paid plan
+     * @param 'manufacturer'|null      $expand       puts each medicine's whole manufacturer in it, on a paid plan
+     *
+     * @return ($view is 'full' ? SearchResult<Medicine> : SearchResult<MedicineCard>)
      */
     public function search(
         string $q,
@@ -155,8 +177,10 @@ class Client
         ?int $manufacturer = null,
         MedicineType|string|null $type = null,
         ?bool $dgdaListed = null,
+        ?string $view = null,
+        ?string $expand = null,
     ): SearchResult {
-        return new SearchResult($this->json('/v1/medicines/search', [
+        $data = $this->json('/v1/medicines/search', [
             'q' => $q,
             'limit' => $limit,
             'offset' => $offset,
@@ -164,12 +188,20 @@ class Client
             'manufacturer' => $manufacturer,
             'type' => $this->type($type),
             'dgda_listed' => $this->flag($dgdaListed),
-        ]));
+            'view' => $view,
+            'expand' => $expand,
+        ]);
+
+        return $view === 'full'
+            ? new SearchResult($data, static fn(array $item) => new Medicine($item))
+            : new SearchResult($data, static fn(array $item) => new MedicineCard($item));
     }
 
     /**
-     * Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only.
+     * Exact lookup by GTIN. The API validates the check digit and returns reviewed package matches only, as whole records.
      * `$expand = 'manufacturer'` needs a paid plan: a free key gets `403 plan_required`.
+     *
+     * @return SearchResult<Medicine>
      */
     public function searchByBarcode(
         string $code,
@@ -182,15 +214,17 @@ class Client
             'limit' => $limit,
             'offset' => $offset,
             'expand' => $expand,
-        ]));
+        ]), static fn(array $item) => new Medicine($item));
     }
 
     /**
      * One medicine, with its monograph, by its ID in any profile, an old ID or its UUID.
+     *
+     * @param 'manufacturer'|null $expand puts each medicine's whole manufacturer in it, on a paid plan
      */
-    public function getMedicine(string $ref): MedicineDetail
+    public function getMedicine(string $ref, ?string $expand = null): MedicineDetail
     {
-        return new MedicineDetail($this->json('/v1/medicines/' . rawurlencode($ref)));
+        return new MedicineDetail($this->json('/v1/medicines/' . rawurlencode($ref), ['expand' => $expand]));
     }
 
     /**
@@ -198,42 +232,54 @@ class Client
      * monograph, and gives each ref its medicine or an error (`not_found`, `ambiguous`). Each ref counts as one
      * request against your minute and month. A count outside 1 to 10 is answered `400`.
      *
-     * @param list<string> $refs
+     * @param list<string>        $refs
+     * @param 'manufacturer'|null $expand puts each medicine's whole manufacturer in it, on a paid plan
      */
-    public function lookupMedicines(array $refs): LookupResult
+    public function lookupMedicines(array $refs, ?string $expand = null): LookupResult
     {
-        return new LookupResult($this->json('/v1/medicines/lookup', body: ['refs' => $refs]));
+        return new LookupResult($this->json('/v1/medicines/lookup', ['expand' => $expand], ['refs' => $refs]));
     }
 
     /**
-     * One page of manufacturers, in the order of their permanent number.
+     * One page of manufacturers, in the order of their permanent number. Short records, unless `$view` is `full`.
      *
      * @param int|null                      $limit        manufacturers on one page, 1 to 10
      * @param string|null                   $cursor       the `next` value from the page before
      * @param \DateTimeInterface|string|null $updatedSince only manufacturers changed at or after this time
+     * @param 'card'|'full'|null            $view         `card` (the default) for short records, `full` for whole ones on a paid plan
+     *
+     * @return ($view is 'full' ? ManufacturerPage<Manufacturer> : ManufacturerPage<ManufacturerCard>)
      */
     public function listManufacturers(
         ?int $limit = null,
         ?string $cursor = null,
         \DateTimeInterface|string|null $updatedSince = null,
+        ?string $view = null,
     ): ManufacturerPage {
-        $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $this->time($updatedSince)];
+        $query = ['limit' => $limit, 'cursor' => $cursor, 'updated_since' => $this->time($updatedSince), 'view' => $view];
 
-        return new ManufacturerPage($this->json('/v1/manufacturers', $query));
+        $data = $this->json('/v1/manufacturers', $query);
+
+        return $view === 'full'
+            ? new ManufacturerPage($data, static fn(array $item) => new Manufacturer($item))
+            : new ManufacturerPage($data, static fn(array $item) => new ManufacturerCard($item));
     }
 
     /**
-     * Every manufacturer, page by page, following `next` to the last page.
+     * Every manufacturer, page by page, following `next` to the last page. Short records, unless `$view` is `full`.
      *
-     * @return \Generator<int, Manufacturer>
+     * @param 'card'|'full'|null $view `card` (the default) for short records, `full` for whole ones on a paid plan
+     *
+     * @return ($view is 'full' ? \Generator<int, Manufacturer> : \Generator<int, ManufacturerCard>)
      */
     public function manufacturers(
         ?int $limit = null,
         ?string $cursor = null,
         \DateTimeInterface|string|null $updatedSince = null,
+        ?string $view = null,
     ): \Generator {
         do {
-            $page = $this->listManufacturers($limit, $cursor, $updatedSince);
+            $page = $this->listManufacturers($limit, $cursor, $updatedSince, $view);
 
             foreach ($page->items as $manufacturer) {
                 yield $manufacturer;
@@ -306,7 +352,7 @@ class Client
     {
         $response = $body === null
             ? $this->transport->get($this->baseUrl . $path, $query, true)
-            : $this->transport->post($this->baseUrl . $path, $body);
+            : $this->transport->post($this->baseUrl . $path, $query, $body);
         $text = (string) $response->getBody();
 
         try {

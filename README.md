@@ -52,20 +52,20 @@ echo $medicine->productName, ': ', $medicine->prices->unit?->amount, " BDT a uni
 `new Client('oush_...')` takes the key directly. With no key and no `OUSHODH_API_KEY`, it throws an
 `InvalidArgumentException`.
 
-| Method                                              | Route                           | Returns                   |
-| --------------------------------------------------- | ------------------------------- | ------------------------- |
-| `meta()`                                            | `GET /v1/meta`                  | `Meta`                    |
-| `listMedicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines` | `Page` |
-| `medicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines`, every page | `Generator` of `Medicine` |
-| `search($q, limit:, offset:, form:, manufacturer:, type:, dgdaListed:)` | `GET /v1/medicines/search`      | `SearchResult`            |
-| `searchByBarcode($code, limit:, offset:, expand:)` | `GET /v1/medicines/barcode` | `SearchResult` |
-| `getMedicine($ref)`                                 | `GET /v1/medicines/{ref}`       | `MedicineDetail`          |
-| `lookupMedicines($refs)`                            | `POST /v1/medicines/lookup`     | `LookupResult`            |
-| `listManufacturers(limit:, cursor:, updatedSince:)` | `GET /v1/manufacturers`         | `ManufacturerPage`        |
-| `manufacturers(limit:, cursor:, updatedSince:)`     | `GET /v1/manufacturers`, every page | `Generator` of `Manufacturer` |
-| `getManufacturer($id)`                              | `GET /v1/manufacturers/{id}`    | `Manufacturer`            |
-| `imageUrl($file)`                                   | none                            | the picture's address     |
-| `getImage($file)`                                   | `GET /v1/images/{file}`         | the picture's bytes       |
+| Method                                                                                                                  | Route                               | Returns                           |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------- |
+| `meta()`                                                                                                                | `GET /v1/meta`                      | `Meta`                            |
+| `listMedicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:, view:, expand:)` | `GET /v1/medicines`                 | `Page`                            |
+| `medicines(limit:, cursor:, updatedSince:, q:, generic:, form:, manufacturer:, type:, dgdaListed:, view:, expand:)`     | `GET /v1/medicines`, every page     | `Generator` of `MedicineCard`     |
+| `search($q, limit:, offset:, form:, manufacturer:, type:, dgdaListed:, view:, expand:)`                                 | `GET /v1/medicines/search`          | `SearchResult`                    |
+| `searchByBarcode($code, limit:, offset:, expand:)`                                                                      | `GET /v1/medicines/barcode`         | `SearchResult`                    |
+| `getMedicine($ref, expand:)`                                                                                            | `GET /v1/medicines/{ref}`           | `MedicineDetail`                  |
+| `lookupMedicines($refs, expand:)`                                                                                       | `POST /v1/medicines/lookup`         | `LookupResult`                    |
+| `listManufacturers(limit:, cursor:, updatedSince:, view:)`                                                              | `GET /v1/manufacturers`             | `ManufacturerPage`                |
+| `manufacturers(limit:, cursor:, updatedSince:, view:)`                                                                  | `GET /v1/manufacturers`, every page | `Generator` of `ManufacturerCard` |
+| `getManufacturer($id)`                                                                                                  | `GET /v1/manufacturers/{id}`        | `Manufacturer`                    |
+| `imageUrl($file)`                                                                                                       | none                                | the picture's address             |
+| `getImage($file)`                                                                                                       | `GET /v1/images/{file}`             | the picture's bytes               |
 
 `meta()` names your account and counts the medicines your plan reads. Call it to check that a key works.
 
@@ -75,6 +75,24 @@ and its `monograph`.
 Fields keep their API names in camel case: `product_name` is `$medicine->productName`. A value no source gives is
 `null`. Every model also has `raw`, the object as the API sent it, so a field added after this version is still
 there: `$medicine->raw['new_field']`.
+
+## Short and whole records
+
+Lists and name search give a short record for each medicine, a `MedicineCard`: `id`, `uuid`, `productName`, `brand`,
+`strength`, `dosageForm`, `genericName`, `manufacturer`, `price`, `pricePer`, `productImage` and `lastUpdated`.
+Manufacturer lists give a `ManufacturerCard`: `id`, `name`, `medicineType`, `medicines` and `updatedAt`.
+
+`getMedicine()`, `lookupMedicines()`, `searchByBarcode()` and `getManufacturer()` give the whole record. On a paid plan,
+`view: 'full'` gives whole records on lists and search too, as `Medicine` or `Manufacturer`:
+
+```php
+$page = $oushodh->listMedicines(view: 'full');
+
+echo $page->items[0]->prices->unit?->amount;
+```
+
+A medicine's `manufacturer` holds its `id` and `name`. On a paid plan, `expand: 'manufacturer'` puts the whole
+manufacturer there. Without it, the other fields are `null`.
 
 ## Search by barcode
 
@@ -143,7 +161,7 @@ through the matches. `limit` is 1 to 10 (default 10) and `offset` starts at 0.
 $pageTwo = $oushodh->search('napa', limit: 10, offset: 10, type: MedicineType::Allopathic, dgdaListed: true);
 ```
 
-Every medicine has `displayBrand`, the brand to show people. It is `brand` with the dosage form and strength removed,
+A whole record has `displayBrand`, the brand to show people. It is `brand` with the dosage form and strength removed,
 when its own fields already state them. It is the same as `brand` when nothing needed a change.
 
 ## Looking up many medicines
@@ -168,20 +186,20 @@ Each ref counts as one request against your minute and month, so a batch fits in
 
 A manufacturer is a company under its DGDA register name. A medicine's `manufacturer` holds its `id`
 and `name` (or is `null` when it has none): `$medicine->manufacturer?->name`. `getManufacturer()`, on a paid plan,
-answers the whole object, where `names`
-lists its divisions and other spellings (`role` is `division` or `name`).
+answers the whole object, where `names` lists its divisions and other spellings
+(`role` is `division` or `name`).
 
 ```php
-$maker = $oushodh->getManufacturer($medicine->manufacturer->id);
+$manufacturer = $oushodh->getManufacturer($medicine->manufacturer->id);
 
-echo $maker->name, ': ', $maker->medicines, " medicines\n";
+echo $manufacturer->name, ': ', $manufacturer->medicines, " medicines\n";
 
-foreach ($oushodh->manufacturers(limit: 10) as $maker) {
+foreach ($oushodh->manufacturers(limit: 10) as $manufacturer) {
     // ...
 }
 ```
 
-`listManufacturers()` pages like `listMedicines()` (`items`, `next`, `total`) and takes `updatedSince`.
+`listManufacturers()` pages like `listMedicines()` (`items`, `next`, `total`) and takes `updatedSince` and `view`.
 `about` is a short profile (`paragraphs`, `reviewed`) or `null`; `reviewed` is `false` while no person has checked the
 text. An unknown ID throws a `NotFoundException`.
 
@@ -209,6 +227,7 @@ saveLastSync($since);
 
 - `updatedSince` takes a string such as `2026-11-08T09:30:00Z`, or a `DateTimeInterface`. The client sends a
   `DateTimeInterface` in UTC, to the whole second.
+- The loop saves short records. To keep whole ones, add `view: 'full'` on a paid plan.
 - "At or after" means a change in the same second is never missed. The medicine that set the time comes back once
   more, so save by `uuid`.
 - Store `uuid` as the key: it never changes. Show `id` to people.
@@ -216,8 +235,9 @@ saveLastSync($since);
 
 ## Images
 
-`productImage` is the address of the medicine's picture, or `null`. `images` lists every picture, `productImage`
-first. An address under `/v1/images/` is a copy Oushodh keeps. It needs no key, so an `<img>` tag can show it, and it
+`productImage` is the address of the medicine's picture, or `null`. On a whole record, `images` lists every
+picture, `productImage` first. An address under `/v1/images/` is a copy Oushodh keeps. It needs no key, so an `<img>`
+tag can show it, and it
 never changes. Any other address belongs to the source, and it can move or be removed.
 
 `getImage()` takes the file name, not the whole address, and sends no key:
@@ -239,16 +259,16 @@ Every error is an `Oushodh\Exception\OushodhException`. It has `status`, the HTT
 `Oushodh\ErrorCode`. Match on the class or on `errorCode`, never on the message: the message is for people and may
 change.
 
-| Class                     | Status | `errorCode`                                                                  |
-| ------------------------- | ------ | ---------------------------------------------------------------------------- |
-| `BadRequestException`     | 400    | `BadRequest` or `InvalidCursor`                                              |
-| `AuthenticationException` | 401    | `Unauthorized`                                                               |
-| `PlanException`           | 403    | `PlanExpired` or `PlanRequired`                                              |
-| `NotFoundException`       | 404    | `NotFound`                                                                   |
-| `OushodhException`        | 413    | `BodyTooLarge`                                                               |
+| Class                     | Status | `errorCode`                                                                                         |
+| ------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `BadRequestException`     | 400    | `BadRequest` or `InvalidCursor`                                                                     |
+| `AuthenticationException` | 401    | `Unauthorized`                                                                                      |
+| `PlanException`           | 403    | `PlanExpired` or `PlanRequired`                                                                     |
+| `NotFoundException`       | 404    | `NotFound`                                                                                          |
+| `OushodhException`        | 413    | `BodyTooLarge`                                                                                      |
 | `RateLimitException`      | 429    | `RateLimited`, `QuotaExceeded`, `DailyPageLimit`, `DailySearchLimit`, `SweepPaused` or `DailyLimit` |
-| `ServerException`         | 5xx    | `Internal` or `Busy` (503)                                                   |
-| `ConnectionException`     | none   | none: no answer came back                                                    |
+| `ServerException`         | 5xx    | `Internal` or `Busy` (503)                                                                          |
+| `ConnectionException`     | none   | none: no answer came back                                                                           |
 
 When an error body is not JSON, `errorCode` is `null` and the message is `HTTP <status>`. The key never appears in an
 error message.
@@ -300,8 +320,8 @@ over it gets `403 app_limit`.
 A `403 plan_expired` (`ErrorCode::PlanExpired`) means the account's plan has ended, or a production app's key has no
 plan: the free tier runs test apps only.
 
-A `403 plan_required` (`ErrorCode::PlanRequired`) means a free account asked for the manufacturer endpoints or
-`expand=manufacturer`.
+A `403 plan_required` (`ErrorCode::PlanRequired`) means a free account asked for the manufacturer endpoints,
+`view: 'full'` or `expand: 'manufacturer'`.
 
 ## Configuration
 

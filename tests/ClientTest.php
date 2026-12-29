@@ -21,6 +21,8 @@ use Oushodh\Exception\RateLimitException;
 use Oushodh\Exception\ServerException;
 use Oushodh\MedicineType;
 use Oushodh\Model\Manufacturer;
+use Oushodh\Model\ManufacturerCard;
+use Oushodh\Model\MedicineCard;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -103,12 +105,12 @@ final class ClientTest extends TestCase
     {
         $client = $this->client([$this->json(['items' => [$this->medicine(['manufacturer' => $this->manufacturer()]), $this->medicine()], 'next' => null, 'total' => 2])]);
 
-        $items = $client->listMedicines()->items;
+        $items = $client->listMedicines(expand: 'manufacturer')->items;
 
         self::assertInstanceOf(Manufacturer::class, $items[0]->manufacturer);
         self::assertSame(7, $items[0]->manufacturer->id);
         self::assertSame('Beximco Pharmaceuticals PLC.', $items[0]->manufacturer->name);
-        self::assertSame('Beximco Pharma Division', $items[0]->manufacturer->names[0]->name);
+        self::assertSame('Beximco Pharma Division', $items[0]->manufacturer->names[0]->name ?? null);
         self::assertSame(['A line.'], $items[0]->manufacturer->about?->paragraphs);
         self::assertNull($items[1]->manufacturer);
     }
@@ -121,7 +123,7 @@ final class ClientTest extends TestCase
 
         self::assertSame(7, $maker?->id);
         self::assertSame('Beximco Pharmaceuticals PLC.', $maker->name);
-        self::assertSame([], $maker->names);
+        self::assertNull($maker->names);
         self::assertNull($maker->dgdaListed);
         self::assertNull($maker->medicines);
         self::assertNull($maker->updatedAt);
@@ -165,11 +167,11 @@ final class ClientTest extends TestCase
     {
         $client = $this->client([$this->json(['items' => [$this->manufacturer()], 'next' => 'm2', 'total' => 40])]);
 
-        $page = $client->listManufacturers(limit: 10, cursor: 'c1', updatedSince: new \DateTimeImmutable('2026-11-08T15:30:00+06:00'));
+        $page = $client->listManufacturers(limit: 10, cursor: 'c1', updatedSince: new \DateTimeImmutable('2026-11-08T15:30:00+06:00'), view: 'full');
         $request = $this->request(0);
 
         self::assertSame('/v1/manufacturers', $request->getUri()->getPath());
-        self::assertSame(['limit' => '10', 'cursor' => 'c1', 'updated_since' => '2026-11-08T09:30:00Z'], $this->query($request));
+        self::assertSame(['limit' => '10', 'cursor' => 'c1', 'updated_since' => '2026-11-08T09:30:00Z', 'view' => 'full'], $this->query($request));
         self::assertSame('m2', $page->next);
         self::assertSame(40, $page->total);
 
@@ -177,8 +179,8 @@ final class ClientTest extends TestCase
 
         self::assertSame(7, $maker->id);
         self::assertSame('Beximco Pharmaceuticals PLC.', $maker->name);
-        self::assertSame('division', $maker->names[0]->role);
-        self::assertSame('Beximco Pharma Division', $maker->names[0]->name);
+        self::assertSame('division', $maker->names[0]->role ?? null);
+        self::assertSame('Beximco Pharma Division', $maker->names[0]->name ?? null);
         self::assertTrue($maker->dgdaListed);
         self::assertNull($maker->licenceBio);
         self::assertSame('allopathic', $maker->medicineType);
@@ -194,11 +196,11 @@ final class ClientTest extends TestCase
             $this->json(['items' => [$this->manufacturer(['id' => 8, 'about' => null])], 'next' => null, 'total' => 2]),
         ]);
 
-        $makers = iterator_to_array($client->manufacturers(), false);
+        $makers = iterator_to_array($client->manufacturers(view: 'full'), false);
 
         self::assertSame([7, 8], [$makers[0]->id, $makers[1]->id]);
         self::assertNull($makers[1]->about);
-        self::assertSame(['cursor' => 'm2'], $this->query($this->request(1)));
+        self::assertSame(['cursor' => 'm2', 'view' => 'full'], $this->query($this->request(1)));
     }
 
     public function testGetManufacturer(): void
@@ -231,7 +233,7 @@ final class ClientTest extends TestCase
     {
         $client = $this->client([$this->json(['items' => [$this->medicine(['new_field' => 'kept'])], 'next' => null, 'total' => 1])]);
 
-        $medicine = $client->listMedicines()->items[0];
+        $medicine = $client->listMedicines(view: 'full')->items[0];
 
         self::assertSame('Napa 500 mg Tablet', $medicine->productName);
         self::assertSame(MedicineType::Allopathic, $medicine->medicineType);
@@ -298,11 +300,61 @@ final class ClientTest extends TestCase
             $absent,
         ], 'total' => 3])]);
 
-        $items = $client->search('napa')->items;
+        $items = $client->search('napa', view: 'full')->items;
 
         self::assertSame('Napa Extra', $items[0]->displayBrand);
         self::assertNull($items[1]->displayBrand);
         self::assertNull($items[2]->displayBrand);
+    }
+
+    public function testListsAndSearchGiveCards(): void
+    {
+        $card = ['id' => 'MED-012933', 'uuid' => '01a1ba6f-f4d6-7143-ac84-9376f520eef8', 'product_name' => 'Napa 500 mg Tablet',
+            'brand' => 'Napa', 'strength' => '500 mg', 'dosage_form' => 'Tablet', 'generic_name' => 'Paracetamol',
+            'manufacturer' => ['id' => 7, 'name' => 'Beximco Pharmaceuticals PLC.'], 'price' => 1.2, 'price_per' => 'unit',
+            'product_image' => null, 'last_updated' => '2026-11-09T15:27:34Z'];
+        $manufacturer = ['id' => 7, 'name' => 'Beximco Pharmaceuticals PLC.', 'medicine_type' => 'allopathic', 'medicines' => 120,
+            'updated_at' => '2026-11-09T15:27:34Z'];
+        $client = $this->client([
+            $this->json(['items' => [$card, $this->medicine()], 'next' => null, 'total' => 2]),
+            $this->json(['items' => [$card], 'total' => 1]),
+            $this->json(['items' => [$manufacturer, $this->manufacturer()], 'next' => null, 'total' => 2]),
+        ]);
+
+        $medicines = iterator_to_array($client->medicines(), false);
+        $found = $client->search('napa')->items[0];
+        $manufacturers = iterator_to_array($client->manufacturers(), false);
+
+        self::assertSame(MedicineCard::class, $medicines[0]::class);
+        self::assertSame(MedicineCard::class, $medicines[1]::class);
+        self::assertSame('500 mg', $found->strength);
+        self::assertSame(1.2, $found->price);
+        self::assertSame('unit', $found->pricePer);
+        self::assertNull($found->productImage);
+        self::assertSame(7, $found->manufacturer?->id);
+        self::assertNull($found->manufacturer->dgdaListed);
+        self::assertSame(ManufacturerCard::class, $manufacturers[1]::class);
+        self::assertSame(120, $manufacturers[0]->medicines);
+        self::assertSame('', $this->request(0)->getUri()->getQuery());
+    }
+
+    public function testViewAndExpandAreSent(): void
+    {
+        $page = ['items' => [$this->medicine(['manufacturer' => $this->manufacturer()])], 'next' => null, 'total' => 1];
+        $client = $this->client([$this->json($page), $this->json($page), $this->json($page['items'][0]), $this->json(['items' => []])]);
+
+        $medicines = iterator_to_array($client->medicines(view: 'full', expand: 'manufacturer'), false);
+        $found = $client->search('napa', view: 'full', expand: 'manufacturer')->items[0];
+        $client->getMedicine('MED-012933', expand: 'manufacturer');
+        $client->lookupMedicines(['MED-012933'], expand: 'manufacturer');
+
+        self::assertSame('BDT', $medicines[0]->prices->currency);
+        self::assertTrue($found->manufacturer?->dgdaListed);
+        self::assertSame('view=full&expand=manufacturer', $this->request(0)->getUri()->getQuery());
+        self::assertSame('q=napa&view=full&expand=manufacturer', $this->request(1)->getUri()->getQuery());
+        self::assertSame('expand=manufacturer', $this->request(2)->getUri()->getQuery());
+        self::assertSame('expand=manufacturer', $this->request(3)->getUri()->getQuery());
+        self::assertSame('{"refs":["MED-012933"]}', (string) $this->request(3)->getBody());
     }
 
     public function testSearchByBarcodeSendsCodeAndOptions(): void

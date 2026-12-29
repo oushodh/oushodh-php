@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (29 Dec, 2026)
 
+- Breaking: `listMedicines()`, `medicines()` and `search()` give a short record, `MedicineCard`, for each medicine.
+  `listManufacturers()` and `manufacturers()` give a `ManufacturerCard`.
+- Breaking: `Manufacturer::$names` is `null`, not empty, when the API sent only the manufacturer's `id` and `name`.
+- `view: 'full'` on those calls gives the whole `Medicine` or `Manufacturer`, on a paid plan. PHPStan reads the right type
+  from `$view`.
+- `expand: 'manufacturer'` on the medicine lists, `search()`, `getMedicine()` and `lookupMedicines()`, on a paid plan.
+- `getMedicine()`, `lookupMedicines()` and `searchByBarcode()` still give whole records on every plan.
 - `ErrorCode::DailySearchLimit`: a free or test key reached its searches for the day. It is not retried.
 - Docs: the barcode call is in the list of methods, and the README says manufacturers.
+
+How to upgrade: `brand`, `strength`, `dosageForm`, `price`, `pricePer`, `productImage` and the IDs are on the card.
+For more, call `getMedicine($uuid)`, or pass `view: 'full'` on a paid plan.
 
 ## 0.5.1 (22 Dec, 2026)
 
