@@ -7,16 +7,16 @@ namespace Oushodh\Model;
 /**
  * A manufacturer, under its DGDA register name. A value no source gives is null.
  *
- * On a medicine the API sends only `id` and `name`: every other field is then null and `names` is empty.
- * `getManufacturer()` reads the whole object (paid plans).
+ * On a medicine the API sends only `id` and `name`: every other field is then null.
+ * `getManufacturer()` and `expand` read the whole object (paid plans).
  */
 final readonly class Manufacturer
 {
     public int $id;
     public string $name;
 
-    /** @var list<ManufacturerName> */
-    public array $names;
+    /** @var list<ManufacturerName>|null */
+    public ?array $names;
     public ?bool $dgdaListed;
     public ?string $address;
     public ?string $licence;
@@ -44,7 +44,9 @@ final readonly class Manufacturer
 
         $this->id = Data::int($data, 'id');
         $this->name = Data::string($data, 'name');
-        $this->names = Data::objects($data + ['names' => []], 'names', static fn(array $item) => new ManufacturerName($item));
+        $this->names = isset($data['names'])
+            ? Data::objects($data, 'names', static fn(array $item) => new ManufacturerName($item))
+            : null;
         $this->dgdaListed = isset($data['dgda_listed']) ? Data::bool($data, 'dgda_listed') : null;
         $this->address = Data::nullableString($data, 'address');
         $this->licence = Data::nullableString($data, 'licence');

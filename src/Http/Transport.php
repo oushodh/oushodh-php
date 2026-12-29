@@ -54,11 +54,12 @@ final class Transport
     }
 
     /**
-     * @param array<string, mixed> $body sent as JSON
+     * @param array<string, int|string|null> $query
+     * @param array<string, mixed>           $body  sent as JSON
      */
-    public function post(string $url, array $body): ResponseInterface
+    public function post(string $url, array $query, array $body): ResponseInterface
     {
-        return $this->send('POST', $url, [], true, $body);
+        return $this->send('POST', $url, $query, true, $body);
     }
 
     /**
